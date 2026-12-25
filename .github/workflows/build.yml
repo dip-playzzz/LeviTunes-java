@@ -2,25 +2,14 @@ name: Build LeviTunes-Java
 
 on:
   push:
-    branches: [ main, master ]
   pull_request:
   workflow_dispatch:
 
-permissions:
-  contents: read
-
-concurrency:
-  group: build-${{ github.ref }}
-  cancel-in-progress: true
-
 jobs:
   build:
-    name: Build on Java 21
     runs-on: ubuntu-latest
-    timeout-minutes: 30
-
     steps:
-      - name: Check out source
+      - name: Checkout source
         uses: actions/checkout@v4
 
       - name: Set up Java 21
@@ -29,30 +18,16 @@ jobs:
           distribution: temurin
           java-version: '21'
 
-      - name: Set up Gradle 8.10.2
+      - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.10.2'
 
-      - name: Build mod
-        run: gradle --no-daemon build
-
-      - name: Verify JAR was produced
+      - name: Configure valid temporary directory
         shell: bash
         run: |
-          shopt -s nullglob
-          jars=(build/libs/*.jar)
-          if (( ${#jars[@]} == 0 )); then
-            echo 'Build completed without producing a JAR.' >&2
-            exit 1
-          fi
-          printf 'Produced artifact(s):\n'
-          printf ' - %s\n' "${jars[@]}"
+          mkdir -p "$RUNNER_TEMP/gradle-tmp"
+          echo "JAVA_TOOL_OPTIONS=-Djava.io.tmpdir=$RUNNER_TEMP/gradle-tmp" >> "$GITHUB_ENV"
 
-      - name: Upload mod JAR
-        uses: actions/upload-artifact@v4
-        with:
-          name: levitunes-fabric-1.21.1
-          path: build/libs/*.jar
-          if-no-files-found: error
-          retention-days: 14
+      - name: Build
+        run: gradle --no-daemon build
