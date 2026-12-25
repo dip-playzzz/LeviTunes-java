@@ -85,16 +85,12 @@ levitunes/
 ## Building
 
 ```bash
-# Requires JDK 21 and Gradle 8.10.2
 export JAVA_HOME=/path/to/jdk21
-gradle build
+./gradlew build          # or: gradle build
 ```
 
 The output jar is written to `build/libs/`. The first build downloads
-Minecraft, Yarn mappings and the bundled libraries, and takes a while. Gradle
-build caching is enabled for subsequent local builds. A GitHub Actions workflow
-at `.github/workflows/build.yml` builds the project on pushes, pull requests,
-and manual dispatch, then uploads the resulting JAR as a workflow artifact.
+Minecraft, Yarn mappings and the bundled libraries, and takes a while.
 
 ## Notes and limitations
 
