@@ -31,3 +31,9 @@ jobs:
 
       - name: Build
         run: gradle --no-daemon build
+      - name: Upload LeviTunes-Java artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: LeviTunes-Java
+          path: build/libs/*.jar
+          if-no-files-found: error
