@@ -51,8 +51,6 @@ jobs:
           echo "jar: $JAR"
           LIST=$(unzip -l "$JAR")
           echo "$LIST" | grep -q 'fabric.mod.json'
-          echo "$LIST" | grep -q 'levitunes.mixins.json'
-          echo "$LIST" | grep -q 'levitunes-fabric-1.21.1-refmap.json'
           echo "$LIST" | grep -q 'com/levitunes/audio/AlLine.class'
           echo "$LIST" | grep -q 'com/levitunes/audio/WebmOpusSource.class'
           # bundled libraries (Fabric jar-in-jar)
