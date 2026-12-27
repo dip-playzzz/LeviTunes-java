@@ -40,7 +40,18 @@ jobs:
           echo "JAVA_TOOL_OPTIONS=-Djava.io.tmpdir=$RUNNER_TEMP/gradle-tmp" >> "$GITHUB_ENV"
 
       - name: Build
-        run: gradle --no-daemon build --stacktrace
+        shell: bash
+        run: |
+          set -o pipefail
+          gradle --no-daemon build --stacktrace 2>&1 | tee build.log
+
+      - name: Show the build error (only if the build failed)
+        if: failure()
+        shell: bash
+        run: |
+          echo "=========== THE ERROR IS BELOW ==========="
+          grep -n -B2 -A14 -e 'What went wrong' -e 'error:' -e 'Could not resolve' -e 'Execution failed' build.log | head -n 120 || true
+          echo "=========== END OF ERROR ==========="
 
       - name: Check the jar
         shell: bash
