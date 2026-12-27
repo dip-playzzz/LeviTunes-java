@@ -40,17 +40,15 @@ dependencies {
         'com.google.protobuf:protobuf-javalite:4.36.2',
         'org.mozilla:rhino:1.8.1',
         'org.mozilla:rhino-engine:1.8.1',
-        'com.google.code.findbugs:jsr305:3.0.2'
+        'com.google.code.findbugs:jsr305:3.0.2',
+        // Concentus fork published on Maven Central; package remains org.concentus.
+        'com.plasmoverse:concentus:1.0.0'
     ].each { dep ->
         bundled(dep) { transitive = false }
         include(dep) { transitive = false }
         implementation(dep) { transitive = false }
     }
 
-    // Loom-managed dependency: expose Concentus to the mod compile classpath
-    // and package it as a nested library in the final Fabric mod jar.
-    modImplementation('io.github.jaredmdobson:concentus:1.0.2') { transitive = false }
-    include('io.github.jaredmdobson:concentus:1.0.2')
 }
 
 java {
