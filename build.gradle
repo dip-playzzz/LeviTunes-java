@@ -47,9 +47,9 @@ dependencies {
         implementation(dep) { transitive = false }
     }
 
-    // Keep Concentus explicitly available to javac and bundle it for runtime.
-    compileOnly('io.github.jaredmdobson:concentus:1.0.2') { transitive = false }
-    implementation('io.github.jaredmdobson:concentus:1.0.2') { transitive = false }
+    // Loom-managed dependency: expose Concentus to the mod compile classpath
+    // and package it as a nested library in the final Fabric mod jar.
+    modImplementation('io.github.jaredmdobson:concentus:1.0.2') { transitive = false }
     include('io.github.jaredmdobson:concentus:1.0.2')
 }
 
