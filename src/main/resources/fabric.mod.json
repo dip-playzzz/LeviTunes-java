@@ -3,28 +3,16 @@
   "id": "levitunes",
   "version": "${version}",
   "name": "LeviTunes",
-  "description": "Local and online (YouTube Music) music player with a floating headphone button, playlists, synced lyrics, 3D drum lyrics and in-world lyrics. Fabric port of LeviTunes v1.12.4.",
+  "description": "Local and online music player with playlists and synchronized lyrics. Fabric port of LeviTunes.",
   "authors": [
-    "dip-playzzz",
-    "TheRealBatu (OfflineMusicPlayer engine/UI credits)",
-    "Aurelis / Lyra (LeviMusic)",
-    "keilasenpai",
-    "Ekowat (World Analysis)",
-    "RadiantByte (BedrockTools)"
+    "dip-playzzz"
   ],
-  "contact": {},
   "license": "GPL-3.0-only",
   "icon": "assets/levitunes/icon.png",
   "environment": "client",
-  "mixins": [
-    "levitunes.mixins.json"
-  ],
   "entrypoints": {
     "client": [
       "com.levitunes.LeviTunesMod"
-    ],
-    "modmenu": [
-      "com.levitunes.ui.ModMenuIntegration"
     ]
   },
   "depends": {
@@ -32,8 +20,5 @@
     "minecraft": "~1.21.1",
     "java": ">=21",
     "fabric-api": "*"
-  },
-  "suggests": {
-    "modmenu": "*"
   }
 }
