@@ -57,7 +57,8 @@ public final class AudioFiles {
                 || lower.endsWith(".mpa") || lower.endsWith(".wav") || lower.endsWith(".wave")
                 || lower.endsWith(".bwf") || lower.endsWith(".ogg") || lower.endsWith(".oga")
                 || lower.endsWith(".flac") || lower.endsWith(".m4a") || lower.endsWith(".m4b")
-                || lower.endsWith(".m4r") || lower.endsWith(".aac") || lower.endsWith(".adts");
+                || lower.endsWith(".m4r") || lower.endsWith(".aac") || lower.endsWith(".adts")
+                || lower.endsWith(".mka") || lower.endsWith(".webm");
     }
 
     public static PcmSource open(Path file) throws IOException {
@@ -69,6 +70,8 @@ public final class AudioFiles {
         if (startsWith(head, "RIFF") && indexOf(head, "WAVE", 0, 12) >= 0) kind = "wav";
         else if (startsWith(head, "fLaC")) kind = "flac";
         else if (startsWith(head, "OggS")) kind = "ogg";
+        else if (head.length >= 4 && (head[0] & 0xFF) == 0x1A && (head[1] & 0xFF) == 0x45
+                && (head[2] & 0xFF) == 0xDF && (head[3] & 0xFF) == 0xA3) kind = "webm";   // EBML (WebM / Matroska)
         else if (head.length >= 8 && startsWith(head, 4, "ftyp")) kind = "m4a";
         else if (isAdts(head) && (lower.endsWith(".aac") || lower.endsWith(".adts"))) kind = "adts";
         else if (isMp3(head, lower)) kind = "mp3";
@@ -79,7 +82,7 @@ public final class AudioFiles {
         else if (lower.endsWith(".mp3") || lower.endsWith(".mp2") || lower.endsWith(".mp1") || lower.endsWith(".mpa"))
             kind = "mp3";
         else if (lower.endsWith(".webm") || lower.endsWith(".mka") || lower.endsWith(".opus"))
-            throw new IOException("Unsupported format (WebM/Opus audio is not decodable)");
+            kind = "webm";
         else
             throw new IOException("Unsupported audio format: " + file.getFileName());
 
@@ -88,6 +91,7 @@ public final class AudioFiles {
             case "flac": return new FlacSource(file);
             case "ogg": return new OggSource(file);
             case "m4a": return new Mp4Source(file);
+            case "webm": return new WebmOpusSource(Files.newInputStream(file));
             case "adts": return new AdtsSource(file);
             default: return new Mp3Source(file);
         }

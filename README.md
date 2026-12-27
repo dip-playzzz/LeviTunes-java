@@ -45,7 +45,7 @@ It brings the full LeviTunes feature set to Java Edition:
 
 ## Installation
 
-1. Build the mod (see below) or use `build/libs/levitunes-fabric-1.21.1-1.12.4.jar`.
+1. Build the mod (see below) or use `build/libs/levitunes-fabric-1.21.1-1.12.5.jar`.
 2. Put the jar in `.minecraft/mods` together with Fabric API.
 3. Launch Minecraft. Press **K** or click the floating headphone button to open
    the panel. Music can be added through **Settings > Import Songs**, by placing
@@ -94,19 +94,20 @@ Minecraft, Yarn mappings and the bundled libraries, and takes a while.
 
 ## Notes and limitations
 
-- Audio is played through Java Sound at 48 kHz stereo 16-bit with pure-Java
-  decoders (JLayer for MP3, LWJGL STB Vorbis for OGG, jflac for FLAC, jcodec
-  for M4A/AAC, built-in WAV reader). Online streams are extracted with
-  NewPipeExtractor and cached before decoding. YouTube streams that are only
-  offered as WebM/Opus cannot be decoded by this stack and fail gracefully.
+- Audio goes to the game's own **OpenAL** (works wherever the game has sound, including
+  phone launchers), with **Java Sound** as the fallback, at 48 kHz stereo 16-bit.
+  Decoders are pure Java: JLayer for MP3, LWJGL STB Vorbis for OGG, jflac for FLAC,
+  jcodec for M4A/AAC, Concentus for Opus, and a built-in WAV reader. Online songs use
+  YouTube's WebM/Opus audio and **play while they download**; M4A is only a fallback
+  (YouTube's M4A files are fragmented and may not open).
 - Online functionality requires internet access and is subject to YouTube's
   terms; LeviTunes hosts no media and is not affiliated with YouTube, Google,
   Spotify, Apple, Mojang or Microsoft.
 - The mod is client-side only; it has not been tested against every server's
   anti-cheat or mod policy. It only plays local audio and draws its own HUD.
-- Built and verified to compile against Minecraft 1.21.1 / Yarn `1.21.1+build.3`.
-  Runtime audio output and world rendering require a graphical client and were
-  not exercised in this headless build environment.
+- This mod is built by GitHub Actions. It is tested by hand on a phone launcher; if
+  something does not work, report the message shown in the panel and the lines with
+  "LeviTunes" in `logs/latest.log`.
 
 ## Credits and license
 
@@ -121,5 +122,5 @@ Credits are kept from the original project (`NOTICE.md`):
 - **dip-playzzz** — LeviTunes / LeviMusic
 
 Bundled libraries (shipped via Fabric jar-in-jar) keep their own licenses:
-jaudiotagger, JLayer, jflac, jcodec, NewPipeExtractor (GPLv3), nanojson, jsoup,
-protobuf-javalite, Mozilla Rhino, jsr305.
+jaudiotagger, JLayer, jflac, jcodec, Concentus, NewPipeExtractor (GPLv3), nanojson,
+jsoup, protobuf-javalite, Mozilla Rhino, jsr305. See `NOTICE.md`.

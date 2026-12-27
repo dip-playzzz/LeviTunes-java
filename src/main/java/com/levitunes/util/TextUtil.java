@@ -22,6 +22,18 @@ public final class TextUtil {
         return clean(text, 90);
     }
 
+    /** Short text for the panel: the message first (the class name only when there is none). */
+    public static String describeShort(Throwable t) {
+        String msg = t.getMessage();
+        Throwable c = t;
+        while ((msg == null || msg.isEmpty()) && c.getCause() != null && c.getCause() != c) {
+            c = c.getCause();
+            msg = c.getMessage();
+        }
+        String text = msg == null || msg.isEmpty() ? c.getClass().getSimpleName() : msg;
+        return clean(text, 120);
+    }
+
     public static String formatTime(long ms) {
         if (ms < 0) ms = 0;
         long seconds = ms / 1000;

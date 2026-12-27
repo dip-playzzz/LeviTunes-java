@@ -2,12 +2,22 @@ name: Build LeviTunes-Java
 
 on:
   push:
+    branches: ['**']
+    tags: ['v*']
   pull_request:
   workflow_dispatch:
 
+permissions:
+  contents: read
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   build:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
     steps:
       - name: Checkout source
         uses: actions/checkout@v4
@@ -30,10 +40,30 @@ jobs:
           echo "JAVA_TOOL_OPTIONS=-Djava.io.tmpdir=$RUNNER_TEMP/gradle-tmp" >> "$GITHUB_ENV"
 
       - name: Build
-        run: gradle --no-daemon build
+        run: gradle --no-daemon build --stacktrace
+
+      - name: Check the jar
+        shell: bash
+        run: |
+          set -e
+          ls -l build/libs
+          JAR=$(ls build/libs/levitunes-fabric-1.21.1-*.jar | grep -v -e '-sources' -e '-dev' | head -n 1)
+          echo "jar: $JAR"
+          LIST=$(unzip -l "$JAR")
+          echo "$LIST" | grep -q 'fabric.mod.json'
+          echo "$LIST" | grep -q 'levitunes.mixins.json'
+          echo "$LIST" | grep -q 'levitunes-fabric-1.21.1-refmap.json'
+          echo "$LIST" | grep -q 'com/levitunes/audio/AlLine.class'
+          echo "$LIST" | grep -q 'com/levitunes/audio/WebmOpusSource.class'
+          # bundled libraries (Fabric jar-in-jar)
+          for lib in NewPipeExtractor concentus jcodec jflac jlayer jaudiotagger jsoup; do
+            echo "$LIST" | grep -qi "META-INF/jars/.*$lib" || echo "::warning::bundled library not found in the jar: $lib"
+          done
+          echo "OK"
+
       - name: Upload LeviTunes-Java artifact
         uses: actions/upload-artifact@v4
         with:
           name: LeviTunes-Java
-          path: build/libs/*.jar
+          path: build/libs/levitunes-fabric-1.21.1-*.jar
           if-no-files-found: error

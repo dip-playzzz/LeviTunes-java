@@ -300,11 +300,14 @@ public final class YtService {
         public final String url;
         public final String note;
         public final boolean m4a;
+        /** WebM/Opus: can be played while it downloads. */
+        public final boolean webm;
 
-        ResolvedStream(String url, String note, boolean m4a) {
+        ResolvedStream(String url, String note, boolean m4a, boolean webm) {
             this.url = url;
             this.note = note;
             this.m4a = m4a;
+            this.webm = webm;
         }
     }
 
@@ -312,7 +315,7 @@ public final class YtService {
     public static ResolvedStream resolve(String id) throws Exception {
         ensureInit();
         String hit = cachedUrl(id);
-        if (hit != null) return new ResolvedStream(hit, "", true);
+        if (hit != null) return new ResolvedStream(hit, "", !isWebmUrl(hit), isWebmUrl(hit));
         StreamInfo info = StreamInfo.getInfo("https://www.youtube.com/watch?v=" + id);
         List<AudioStream> candidates = new ArrayList<>();
         for (AudioStream s : info.getAudioStreams()) {
@@ -330,7 +333,8 @@ public final class YtService {
             String problem = probe(url);
             if (problem.isEmpty()) {
                 cacheUrl(id, url);
-                return new ResolvedStream(url, "", candidate.getFormat() == MediaFormat.M4A);
+                return new ResolvedStream(url, "", candidate.getFormat() == MediaFormat.M4A,
+                        candidate.getFormat() == MediaFormat.WEBMA_OPUS);
             }
             if (firstProblem.isEmpty()) firstProblem = problem;
             if (!problem.startsWith("network")) allNetwork = false;
@@ -338,7 +342,7 @@ public final class YtService {
         String note = allNetwork
                 ? "cannot reach YouTube's servers (" + firstProblem + ")"
                 : "YouTube refused the stream (" + firstProblem + ")";
-        return new ResolvedStream(null, note, candidates.get(0).getFormat() == MediaFormat.M4A);
+        return new ResolvedStream(null, note, candidates.get(0).getFormat() == MediaFormat.M4A, false);
     }
 
     /** Looks a track up ahead of time (next in the list, top search result). */
@@ -376,10 +380,17 @@ public final class YtService {
         }
     }
 
+    /** YouTube audio URLs carry mime=audio/webm (percent-encoded) for WebM/Opus streams. */
+    static boolean isWebmUrl(String url) {
+        return url.contains("mime=audio%2Fwebm") || url.contains("mime=audio/webm");
+    }
+
+    // WebM/Opus first: it can be decoded while it downloads. YouTube's M4A files are
+    // fragmented DASH files that the jcodec reader cannot open, so M4A is only a fallback.
     private static boolean better(AudioStream a, AudioStream b) {
-        boolean am = a.getFormat() == MediaFormat.M4A;
-        boolean bm = b.getFormat() == MediaFormat.M4A;
-        if (am != bm) return am;
+        boolean ao = a.getFormat() == MediaFormat.WEBMA_OPUS;
+        boolean bo = b.getFormat() == MediaFormat.WEBMA_OPUS;
+        if (ao != bo) return ao;
         return a.getAverageBitrate() > b.getAverageBitrate();
     }
 

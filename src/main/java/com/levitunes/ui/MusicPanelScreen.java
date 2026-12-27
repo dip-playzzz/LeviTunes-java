@@ -138,15 +138,15 @@ public final class MusicPanelScreen extends Screen {
         boolean large = cfg.panelSize == 1;
         float baseW = large ? LARGE_W : BASE_W;
         float baseH = large ? LARGE_H : BASE_H;
-        float s;
-        if (cfg.autoResolutionScale) {
-            float fit = Math.min((screenW - 8f) / baseW, (screenH - 8f) / baseH);
-            fit = TextUtilClamp.clamp(fit, 0.30f, 1.50f);
-            s = Math.min(manual, fit);
-        } else {
-            s = manual;
-        }
-        s = TextUtilClamp.clamp(s, 0.30f, 1.50f);
+        // The panel is laid out in Minecraft's scaled GUI units, which are small on a phone,
+        // so the scale is always relative to the screen: "UI Scale 100%" = a comfortable
+        // fit (at most 92% of the screen and never bigger than the design size), and the
+        // setting scales that. The panel never exceeds the screen.
+        float fit = Math.min((screenW - 8f) / baseW, (screenH - 8f) / baseH);
+        fit = TextUtilClamp.clamp(fit, 0.20f, 1.50f);
+        float comfortable = Math.min(1.0f, fit * 0.92f);
+        float s = Math.min(comfortable * manual, fit);
+        s = TextUtilClamp.clamp(s, 0.20f, 1.50f);
         float w = baseW * s, h = baseH * s;
         if (!posValid) {
             panelX = cfg.uiPanelPositionSaved ? cfg.uiPanelX : Math.max(0f, (screenW - w) * 0.5f);

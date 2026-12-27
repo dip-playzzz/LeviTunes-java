@@ -1,5 +1,6 @@
 package com.levitunes.audio;
 
+import com.levitunes.online.RangedStream;
 import com.levitunes.online.YtService;
 import com.levitunes.util.TextUtil;
 
@@ -8,25 +9,17 @@ import java.nio.file.Path;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
-import javax.sound.sampled.AudioFormat;
-import javax.sound.sampled.AudioSystem;
-import javax.sound.sampled.Control;
-import javax.sound.sampled.DataLine;
-import javax.sound.sampled.FloatControl;
-import javax.sound.sampled.SourceDataLine;
 
 /**
  * Single-stream playback engine. Decoders produce signed 16-bit PCM at their
- * native rate; this class resamples to 48 kHz stereo and writes to a Java Sound
- * {@link SourceDataLine}. All blocking work runs on one worker thread and is
+ * native rate; this class resamples to 48 kHz stereo and writes to a {@link PcmLine}
+ * (the game's OpenAL, or Java Sound when OpenAL is not usable). All blocking work runs on one worker thread and is
  * cancelled by bumping a generation counter, mirroring the v1.12.4 engine.
  */
 public final class AudioEngine {
     public static final int OUT_RATE = 48000;
     public static final int OUT_CHANNELS = 2;
     public static final int OUT_FRAME_BYTES = OUT_CHANNELS * 2;
-    private static final AudioFormat OUT_FORMAT =
-            new AudioFormat(OUT_RATE, 16, OUT_CHANNELS, true, false);
 
     private static final class Descriptor {
         final String key;
@@ -80,7 +73,7 @@ public final class AudioEngine {
         return t;
     });
     private final Object lineLock = new Object();
-    private SourceDataLine line;
+    private PcmLine line;
 
     // Guarded by "this".
     private volatile long generation;
@@ -103,7 +96,7 @@ public final class AudioEngine {
         int v = Math.max(0, Math.min(100, percent));
         synchronized (this) { volumePercent = v; }
         synchronized (lineLock) {
-            if (line != null) applyGain(line, v);
+            if (line != null) line.setGain(v);
         }
     }
 
@@ -196,7 +189,7 @@ public final class AudioEngine {
     }
 
     private void releaseLine(boolean flush) {
-        SourceDataLine l;
+        PcmLine l;
         synchronized (lineLock) {
             l = line;
             line = null;
@@ -221,30 +214,19 @@ public final class AudioEngine {
         return generation == myGen;
     }
 
-    private void applyGain(SourceDataLine l, int percent) {
-        float pct = percent / 100f;
+    /** The game's OpenAL first (it exists wherever the game has sound), then Java Sound. */
+    private PcmLine openLine() throws Exception {
+        String alProblem;
         try {
-            Control c = l.getControl(FloatControl.Type.MASTER_GAIN);
-            if (c instanceof FloatControl gain) {
-                float min = gain.getMinimum(), max = gain.getMaximum();
-                float db = percent <= 0 ? min : (float) (20.0 * Math.log10(pct));
-                gain.setValue(Math.max(min, Math.min(max, db)));
-                return;
-            }
-        } catch (Throwable ignored) { }
+            return new AlLine();
+        } catch (Throwable t) {
+            alProblem = TextUtil.describe(t);
+        }
         try {
-            Control c = l.getControl(FloatControl.Type.VOLUME);
-            if (c instanceof FloatControl vol) {
-                vol.setValue(Math.max(vol.getMinimum(), Math.min(vol.getMaximum(), pct)));
-            }
-        } catch (Throwable ignored) { }
-    }
-
-    private SourceDataLine openLine() throws Exception {
-        DataLine.Info info = new DataLine.Info(SourceDataLine.class, OUT_FORMAT);
-        SourceDataLine l = (SourceDataLine) AudioSystem.getLine(info);
-        l.open(OUT_FORMAT, OUT_RATE * OUT_FRAME_BYTES / 5);   // ~200 ms buffer
-        return l;
+            return new JavaLine();
+        } catch (Throwable t) {
+            throw new IOException("OpenAL: " + alProblem + "; Java Sound: " + TextUtil.describe(t));
+        }
     }
 
     private void fail(long myGen, String message) {
@@ -261,16 +243,26 @@ public final class AudioEngine {
     private void run(long myGen, Descriptor desc, long startMs) {
         if (!isCurrent(myGen)) return;
         PcmSource src = null;
-        SourceDataLine ownedLine = null;
+        PcmLine ownedLine = null;
         try {
             Path file = desc.localFile;
             if (file == null && desc.videoId != null) {
                 if (desc.cacheDir == null) throw new IOException("No stream cache folder");
-                file = YtService.downloadCachedStream(desc.videoId, desc.cacheDir);
+                YtService.ResolvedStream rs = YtService.resolve(desc.videoId);
+                if (rs.url == null) throw new IOException(rs.note.isEmpty() ? "No playable audio stream" : rs.note);
+                if (!isCurrent(myGen)) return;
+                if (rs.webm) {
+                    // WebM/Opus plays while it downloads: no waiting for the whole file.
+                    src = new WebmOpusSource(new RangedStream(rs.url));
+                } else {
+                    file = YtService.downloadCachedStream(desc.videoId, desc.cacheDir);
+                }
             }
-            if (file == null) throw new IOException("No audio file");
-            if (!isCurrent(myGen)) return;
-            src = AudioFiles.open(file);
+            if (src == null) {
+                if (file == null) throw new IOException("No audio file");
+                if (!isCurrent(myGen)) return;
+                src = AudioFiles.open(file);
+            }
             if (!isCurrent(myGen)) { closeQuietly(src); return; }
 
             int srcRate = src.sampleRate();
@@ -295,7 +287,7 @@ public final class AudioEngine {
                 if (!isCurrent(myGen)) { closeQuietly(src); return; }
             }
 
-            SourceDataLine l;
+            PcmLine l;
             try {
                 l = openLine();
             } catch (Throwable t) {
@@ -311,7 +303,7 @@ public final class AudioEngine {
                     return;
                 }
                 line = l;
-                applyGain(l, volumePercent);
+                l.setGain(volumePercent);
                 l.start();
             }
             synchronized (this) {
@@ -330,7 +322,7 @@ public final class AudioEngine {
                 try { l.drain(); } catch (Throwable ignored) { }
                 if (isCurrent(myGen)) {
                     long playedFrames;
-                    synchronized (lineLock) { playedFrames = l.getLongFramePosition(); }
+                    synchronized (lineLock) { playedFrames = l.framePosition(); }
                     letEnd:
                     {
                         long dur;
@@ -350,8 +342,10 @@ public final class AudioEngine {
                 }
             }
         } catch (Throwable t) {
-            if (isCurrent(myGen))
-                fail(myGen, "Playback failed: " + TextUtil.describe(t));
+            if (isCurrent(myGen)) {
+                com.levitunes.LeviTunesMod.LOGGER.warn("LeviTunes playback failed", t);
+                fail(myGen, "Playback failed: " + TextUtil.describeShort(t));
+            }
         } finally {
             if (ownedLine != null) {
                 synchronized (lineLock) {
@@ -377,7 +371,7 @@ public final class AudioEngine {
         releaseLine(false);
     }
 
-    private void streamToLine(long myGen, PcmSource src, SourceDataLine l,
+    private void streamToLine(long myGen, PcmSource src, PcmLine l,
                               int srcRate, int srcChannels) throws IOException {
         int frameBytes = srcChannels * 2;
         int rawFrames = 4096;
@@ -455,7 +449,7 @@ public final class AudioEngine {
         if (framesWritten < 0) pausedLogged = true;
     }
 
-    private void writeAll(long myGen, SourceDataLine l, byte[] data, int len) {
+    private void writeAll(long myGen, PcmLine l, byte[] data, int len) {
         int off = 0;
         int align = 4;
         int chunk = 2048 * align;
@@ -490,7 +484,7 @@ public final class AudioEngine {
         if (hm) {
             synchronized (lineLock) {
                 if (line != null) {
-                    long frames = line.getLongFramePosition();
+                    long frames = line.framePosition();
                     pos = b + frames * 1000L / OUT_RATE;
                     if (dur > 0 && pos > dur) pos = dur;
                 }
