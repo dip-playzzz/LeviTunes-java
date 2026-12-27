@@ -7,6 +7,7 @@ import java.util.ArrayDeque;
 import java.util.HashMap;
 
 import org.lwjgl.openal.AL10;
+import org.lwjgl.openal.AL11;
 import org.lwjgl.openal.ALC10;
 
 /**
@@ -151,7 +152,7 @@ final class AlLine implements PcmLine {
         synchronized (lock) {
             if (closed) return lastPosition;
             reclaim();
-            int off = AL10.alGetSourcei(source, AL10.AL_SAMPLE_OFFSET);
+            int off = AL10.alGetSourcei(source, AL11.AL_SAMPLE_OFFSET);
             lastPosition = processedFrames + Math.max(0, off);
             return lastPosition;
         }
