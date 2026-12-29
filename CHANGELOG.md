@@ -2,6 +2,14 @@
 
 Versions follow the Bedrock mod: a hotfix adds 1 to the last number.
 
+## 1.13.0
+- **New panel layout (Large only).** Song list on the left, a "now playing" card with a big
+  cover and the next queued songs on the right, player strip along the bottom. Before, the
+  Large size only stretched the empty box and the content stayed in one corner. The whole
+  panel is scaled to fit the screen. Compact and the "Panel size" setting are removed.
+- **Settings scrolls by touch.** Drag the list with a finger (with momentum); tap to
+  change a value; sliders still drag sideways. The card now fits small screens.
+
 ## 1.12.5
 - **Sound now works on launchers without Java Sound.** Playback goes to the game's own
   OpenAL first, then to Java Sound. If both fail, the panel shows why.

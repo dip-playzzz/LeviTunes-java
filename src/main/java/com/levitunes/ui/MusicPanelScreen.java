@@ -25,15 +25,19 @@ import java.util.List;
  */
 public final class MusicPanelScreen extends Screen {
     // Layout constants (panel base units, identical to NativeMusicUi.cpp).
-    private static final float BASE_W = 560f, BASE_H = 410f;
+    // One layout (Large): song list on the left, "now playing" card on the right,
+    // player strip along the bottom. The whole panel is scaled to fit the screen.
     private static final float LARGE_W = 760f, LARGE_H = 470f;
     private static final float HEADER_H = 60f;
     private static final float SEARCH_Y = 68f, SEARCH_H = 38f;
-    private static final float LIST_X = 14f, LIST_Y = 116f, LIST_W = 532f, LIST_H = 192f;
+    private static final float SRCH_W = 222f, SRC_X = 244f, SRC_W = 118f, SORT_X = 370f, SORT_W = 100f;
+    private static final float LIST_X = 14f, LIST_Y = 116f, LIST_W = 456f, LIST_H = 250f;
     private static final float ROW_PITCH = 48f, ROW_H = 44f, GUTTER = 12f;
-    private static final float PLAYER_X = 10f, PLAYER_Y = 316f, PLAYER_W = 540f, PLAYER_H = 82f;
-    private static final float SEEK_X = 62f, SEEK_W = 248f, VOL_X = 398f, VOL_W = 136f;
-    private static final float[] CTRL_CX = { 318f, 360f, 412f, 464f, 506f };
+    private static final float CARD_X = 486f, CARD_Y = 68f, CARD_W = 264f, CARD_H = 298f;
+    private static final float PLAYER_X = 10f, PLAYER_Y = 376f, PLAYER_W = 740f, PLAYER_H = 82f;
+    private static final float SEEK_X = 62f, SEEK_W = 380f, VOL_X = 526f, VOL_W = 190f;
+    private static final float MUTE_CX = VOL_X - 22f;
+    private static final float[] CTRL_CX = { 470f, 515f, 565f, 615f, 660f };
     private static final float[] CTRL_R = { 15f, 16f, 21f, 16f, 15f };
     private static final float CTRL_CY = PLAYER_Y + 27f;
 
@@ -135,9 +139,8 @@ public final class MusicPanelScreen extends Screen {
         float screenW = mc.getWindow().getScaledWidth();
         float screenH = mc.getWindow().getScaledHeight();
         float manual = TextUtilClamp.clamp(cfg.uiScalePercent / 100f, 0.40f, 1.50f);
-        boolean large = cfg.panelSize == 1;
-        float baseW = large ? LARGE_W : BASE_W;
-        float baseH = large ? LARGE_H : BASE_H;
+        float baseW = LARGE_W;
+        float baseH = LARGE_H;
         // The panel is laid out in Minecraft's scaled GUI units, which are small on a phone,
         // so the scale is always relative to the screen: "UI Scale 100%" = a comfortable
         // fit (at most 92% of the screen and never bigger than the design size), and the
@@ -195,12 +198,12 @@ public final class MusicPanelScreen extends Screen {
         if (hit(x, y, scx - iconR, hcy - iconR, iconR * 2f, iconR * 2f)) return C_SETTINGS;
 
         float rowY = py + SEARCH_Y * s, rowH = SEARCH_H * s;
-        float searchX = px + 14f * s, searchW = 258f * s;
+        float searchX = px + 14f * s, searchW = SRCH_W * s;
         if (!controller.searchText.isEmpty()
                 && hit(x, y, searchX + searchW - 40f * s, rowY, 40f * s, rowH)) return C_CLEAR;
         if (hit(x, y, searchX, rowY, searchW, rowH)) return C_SEARCH;
-        if (hit(x, y, px + 280f * s, rowY, 140f * s, rowH)) return C_SOURCE_CYCLE;
-        if (hit(x, y, px + 428f * s, rowY, 118f * s, rowH)) return C_SORT;
+        if (hit(x, y, px + SRC_X * s, rowY, SRC_W * s, rowH)) return C_SOURCE_CYCLE;
+        if (hit(x, y, px + SORT_X * s, rowY, SORT_W * s, rowH)) return C_SORT;
 
         float listX = px + LIST_X * s, listY = py + LIST_Y * s;
         float listW = LIST_W * s, listH = LIST_H * s;
@@ -236,7 +239,7 @@ public final class MusicPanelScreen extends Screen {
         float barY = py + (PLAYER_Y + 62f) * s;
         if (hit(x, y, px + (SEEK_X - 8f) * s, barY - 12f * s,
                 (SEEK_W + 16f) * s, 26f * s)) return C_SEEK;
-        if (hit(x, y, px + 362f * s, barY - 12f * s, 28f * s, 26f * s)) return C_MUTE;
+        if (hit(x, y, px + (MUTE_CX - 14f) * s, barY - 12f * s, 28f * s, 26f * s)) return C_MUTE;
         if (hit(x, y, px + (VOL_X - 6f) * s, barY - 12f * s,
                 (VOL_W + 12f) * s, 26f * s)) return C_VOLUME;
         return 0;
@@ -904,7 +907,7 @@ public final class MusicPanelScreen extends Screen {
         // --- search / source / sort row ------------------------------------------
         {
             float rowY = py + SEARCH_Y * s, rowH = SEARCH_H * s;
-            float searchX = px + 14f * s, searchW = 258f * s;
+            float searchX = px + 14f * s, searchW = SRCH_W * s;
             boolean searchOn = controller.searchActive || pressedControl == C_SEARCH;
             if (searchOn)
                 rrect(ctx, searchX - 1.5f * s, rowY - 1.5f * s, searchW + 3f * s, rowH + 3f * s,
@@ -932,7 +935,7 @@ public final class MusicPanelScreen extends Screen {
                 rrect(ctx, caretX + 1f * s, rowY + 9f * s, 1.5f * s, 20f * s, 0.75f * s, accent);
 
             // Source chip.
-            float chipX = px + 280f * s, chipW = 140f * s;
+            float chipX = px + SRC_X * s, chipW = SRC_W * s;
             if (pressedControl == C_SOURCE_CYCLE)
                 inset(ctx, chipX, rowY, chipW, rowH, 19f * s, s, insetC);
             else
@@ -945,7 +948,7 @@ public final class MusicPanelScreen extends Screen {
                     chipX + chipW - 18f * s, rowY + 23f * s, mutedC);
 
             // Sort chip.
-            float sortX = px + 428f * s, sortW = 118f * s;
+            float sortX = px + SORT_X * s, sortW = SORT_W * s;
             if (pressedControl == C_SORT)
                 inset(ctx, sortX, rowY, sortW, rowH, 19f * s, s, insetC);
             else
@@ -973,7 +976,8 @@ public final class MusicPanelScreen extends Screen {
         float listX = px + LIST_X * s, listY = py + LIST_Y * s;
         float listW = LIST_W * s, listH = LIST_H * s;
         float rowW = (LIST_W - GUTTER) * s;
-        inset(ctx, px + 10f * s, listY - 5f * s, pw - 20f * s, listH + 10f * s, 16f * s, s, insetC);
+        inset(ctx, px + 10f * s, listY - 5f * s, (LIST_W + 8f) * s, listH + 10f * s, 16f * s, s, insetC);
+        drawNowCard(ctx, px, py, s, bodyFont, smallFont);
 
         float viewTop = listY, viewBottom = listY + listH;
         int firstRow = Math.max(0, (int) (scrollPx / ROW_PITCH));
@@ -1022,6 +1026,58 @@ public final class MusicPanelScreen extends Screen {
         overlay.drawFab(ctx, true);
 
         // The screen is a true overlay: no background dim/blur is drawn.
+    }
+
+
+    /** Right column: cover, title, artist and the next songs in the queue. */
+    private void drawNowCard(DrawContext ctx, float px, float py, float s, float bodyFont, float smallFont) {
+        AudioEngine.Snapshot snap = controller.engine().snapshot();
+        boolean onlineNow = snap.hasMedia && snap.path.startsWith("yt:");
+        int selected = controller.selectedGlobalIndex();
+        MusicTrack track = onlineNow ? null : (selected >= 0 ? controller.library().track(selected) : null);
+        String title = onlineNow ? (controller.onlinePlay.title == null ? "" : controller.onlinePlay.title)
+                : (track != null ? track.displayTitle() : "Choose a song");
+        if (title.isEmpty()) title = "YouTube Music";
+        String artist = onlineNow
+                ? (controller.onlinePlay.artist == null || controller.onlinePlay.artist.isEmpty()
+                ? "YouTube Music" : controller.onlinePlay.artist)
+                : (track != null && !track.displayArtist().isEmpty() ? track.displayArtist() : "LeviTunes");
+
+        float cx0 = px + CARD_X * s, cy0 = py + CARD_Y * s, cw0 = CARD_W * s, ch0 = CARD_H * s;
+        inset(ctx, cx0, cy0, cw0, ch0, 18f * s, s, insetC);
+
+        float art = 164f * s;
+        float ax = cx0 + (cw0 - art) * 0.5f, ay = cy0 + 14f * s;
+        CoverService.CoverInfo ci = null;
+        if (onlineNow) ci = controller.covers().thumbCover(controller.onlinePlay.id, controller.onlinePlay.thumb);
+        else if (track != null) ci = controller.covers().localCover(track);
+        if (coverReady(ci)) {
+            drawCover(ctx, ax, ay, art, art, ci);
+        } else {
+            int tile = trackAccent(title);
+            rrect(ctx, ax, ay, art, art, 16f * s, tile);
+            circle(ctx, ax + art * 0.5f, ay + art * 0.5f, art * 0.32f, dark ? 0xCC101010 : 0xCCFFFFFF);
+            circle(ctx, ax + art * 0.5f, ay + art * 0.5f, art * 0.09f, tile);
+            circle(ctx, ax + art * 0.5f, ay + art * 0.5f, art * 0.04f, dark ? 0xFF101010 : 0xFFFFFFFF);
+        }
+        float tx = cx0 + 16f * s, tw = cw0 - 32f * s;
+        textFlow(ctx, title, tx, cy0 + 188f * s, bodyFont + 2f * s, tw, textC);
+        textFlow(ctx, artist, tx, cy0 + 210f * s, smallFont + 1f * s, tw, mutedC);
+
+        text(ctx, "UP NEXT", tx, cy0 + 238f * s, smallFont - 1f * s, dimC);
+        if (controller.queue.isEmpty()) {
+            textFlow(ctx, "Nothing queued", tx, cy0 + 254f * s, smallFont, tw, mutedC);
+        } else {
+            int shown = Math.min(2, controller.queue.size());
+            for (int i = 0; i < shown; i++) {
+                YtItem q = controller.queue.get(i);
+                String line = (q.title == null || q.title.isEmpty()) ? "Untitled" : q.title;
+                textFlow(ctx, line, tx, cy0 + (254f + i * 18f) * s, smallFont, tw, i == 0 ? softC : mutedC);
+            }
+            if (controller.queue.size() > shown)
+                text(ctx, "+" + (controller.queue.size() - shown) + " more", tx, cy0 + 280f * s,
+                        smallFont - 1f * s, dimC);
+        }
     }
 
     private void drawLocalRows(DrawContext ctx, float listX, float listY, float rowW, float s,
@@ -1318,7 +1374,7 @@ public final class MusicPanelScreen extends Screen {
         // Volume.
         float volume = TextUtilClamp.clamp(cfg.volumePercent / 100f, 0f, 1f);
         float volX = px + VOL_X * s, volW = VOL_W * s;
-        drawVolumeIcon(ctx, px + 376f * s, barY, 0.7f * s, cfg.volumePercent == 0,
+        drawVolumeIcon(ctx, px + MUTE_CX * s, barY, 0.7f * s, cfg.volumePercent == 0,
                 pressedControl == C_MUTE ? accent : mutedC);
         rrect(ctx, volX, barY - 2f * s, volW, 4f * s, 2f * s, insetC);
         if (volume > 0f)

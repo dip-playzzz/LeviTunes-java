@@ -30,26 +30,30 @@ public final class SettingsScreen extends Screen {
     private static final int SLIDER = 0, TOGGLE = 1, RADIO = 2, COLOR = 3, BUTTON = 4;
     private static final int[] TYPES = {
             SLIDER, SLIDER, SLIDER, TOGGLE, RADIO, SLIDER,
-            TOGGLE, TOGGLE, RADIO, RADIO, COLOR, RADIO, RADIO, BUTTON, BUTTON, TOGGLE
+            TOGGLE, TOGGLE, RADIO, RADIO, COLOR, RADIO, BUTTON, BUTTON, TOGGLE
     };
     private static final String[] LABELS = {
             "Volume", "UI Opacity", "UI Scale", "Auto Resolution Scale", "UI Mode",
             "Library Limit", "Show Floating Button", "Show Lyrics On Screen",
             "Lyrics Style", "World Lyrics Color", "World Custom Color", "UI Style",
-            "Panel size", "Stop Playback", "Import Songs", "World Lyrics Glow"
+            "Stop Playback", "Import Songs", "World Lyrics Glow"
     };
-    private static final String[][] OPTIONS = new String[16][];
+    private static final String[][] OPTIONS = new String[15][];
     static {
         OPTIONS[4] = new String[] { "System", "Dark", "Light" };
         OPTIONS[8] = new String[] { "Normal", "3D", "World" };
         OPTIONS[9] = new String[] { "Mint", "Rainbow", "Custom" };
         OPTIONS[11] = new String[] { "Classic", "Glass", "Blur" };
-        OPTIONS[12] = new String[] { "Compact", "Large" };
     }
 
     private final Screen parent;
     private final LeviTunesController controller;
     private float scroll;
+    // touch scrolling: 0 = pending tap, 1 = scrolling, 2 = dragging a slider
+    private boolean touching;
+    private int touchMode;
+    private float downX, downY, downScroll, lastTouchY, touchVel, flingVel;
+    private long lastTouchMs, lastFlingMs;
     private int dragSlider = -1;
     private boolean colorFocused;
     private String colorEdit = "";
@@ -83,8 +87,8 @@ public final class SettingsScreen extends Screen {
         MinecraftClient mc = MinecraftClient.getInstance();
         float sw = mc.getWindow().getScaledWidth();
         float sh = mc.getWindow().getScaledHeight();
-        cw = Math.min(Math.max(320f, sw - 24f), 520f);
-        ch = Math.min(Math.max(220f, sh - 24f), 470f);
+        cw = Math.max(120f, Math.min(520f, sw - 16f));
+        ch = Math.max(120f, Math.min(470f, sh - 16f));
         cx = (sw - cw) * 0.5f;
         cy = (sh - ch) * 0.5f;
         bodyTop = cy + 56f;
@@ -160,7 +164,6 @@ public final class SettingsScreen extends Screen {
             case 8 -> c.lyricsStyle;
             case 9 -> c.worldColorMode;
             case 11 -> c.uiStyle;
-            case 12 -> c.panelSize;
             default -> 0;
         };
     }
@@ -172,7 +175,6 @@ public final class SettingsScreen extends Screen {
             case 8 -> controller.config().setLyricsStyle(value);
             case 9 -> controller.config().setWorldColorMode(value);
             case 11 -> controller.config().setUiStyle(value);
-            case 12 -> controller.config().setPanelSize(value);
         }
     }
 
@@ -225,6 +227,7 @@ public final class SettingsScreen extends Screen {
     public boolean mouseClicked(double mx, double my, int button) {
         if (button != 0) return super.mouseClicked(mx, my, button);
         computeLayout();
+        flingVel = 0f;
         // Done button in the header.
         if (mx >= cx + cw - 84f && mx <= cx + cw - 16f && my >= cy + 14f && my <= cy + 42f) {
             close();
@@ -234,23 +237,37 @@ public final class SettingsScreen extends Screen {
             colorFocused = false;
             return true;
         }
+        // The body can be dragged with a finger; a plain tap is handled on release.
+        touching = true;
+        touchMode = 0;
+        downX = (float) mx;
+        downY = (float) my;
+        downScroll = scroll;
+        lastTouchY = (float) my;
+        lastTouchMs = System.currentTimeMillis();
+        touchVel = 0f;
+        return true;
+    }
+
+    private int rowAt(double my) {
         float localY = (float) my - bodyTop + scroll;
         int row = (int) Math.floor(localY / ROW_H);
-        if (row < 0 || row >= TYPES.length) {
+        return (row < 0 || row >= TYPES.length) ? -1 : row;
+    }
+
+    private void tap(double mx, double my) {
+        int row = rowAt(my);
+        if (row < 0) {
             colorFocused = false;
-            return true;
+            return;
         }
         float rowY = bodyTop + row * ROW_H - scroll;
         int type = TYPES[row];
         if (type == SLIDER) {
             float[] t = sliderTrack();
-            if (mx >= t[0] - 14f) {
-                colorFocused = false;
-                dragSlider = row;
-                setSliderFromMouse(row, mx);
-                return true;
-            }
-            return true;
+            colorFocused = false;
+            if (mx >= t[0] - 14f) setSliderFromMouse(row, mx);
+            return;
         }
         colorFocused = false;
         if (type == TOGGLE) {
@@ -268,37 +285,65 @@ public final class SettingsScreen extends Screen {
             colorFocused = true;
             colorEdit = "#";
         } else if (type == BUTTON) {
-            if (row == 13) {
+            if (row == 12) {
                 controller.stopPlayback();
                 controller.toast("Playback stopped");
-            } else if (row == 14) {
+            } else if (row == 13) {
                 importSongs();
             }
+        }
+    }
+
+    @Override
+    public boolean mouseDragged(double mx, double my, int button, double dx, double dy) {
+        if (!touching) return super.mouseDragged(mx, my, button, dx, dy);
+        float moveY = (float) my - downY, moveX = (float) mx - downX;
+        if (touchMode == 0) {
+            int row = rowAt(downY);
+            boolean onSlider = row >= 0 && TYPES[row] == SLIDER && downX >= sliderTrack()[0] - 14f;
+            if (Math.abs(moveY) > 8f && Math.abs(moveY) >= Math.abs(moveX)) {
+                touchMode = 1;
+            } else if (onSlider && Math.abs(moveX) > 4f) {
+                touchMode = 2;
+                dragSlider = row;
+            }
+        }
+        if (touchMode == 2) {
+            setSliderFromMouse(dragSlider, mx);
+        } else if (touchMode == 1) {
+            long now = System.currentTimeMillis();
+            long dt = now - lastTouchMs;
+            if (dt >= 1) {
+                float inst = -((float) my - lastTouchY) / dt;
+                touchVel = 0.7f * touchVel + 0.3f * inst;
+                lastTouchMs = now;
+                lastTouchY = (float) my;
+            }
+            scroll = Math.max(0f, Math.min(maxScroll(), downScroll - moveY));
         }
         return true;
     }
 
     @Override
-    public boolean mouseDragged(double mx, double my, int button, double dx, double dy) {
-        if (dragSlider >= 0) {
-            setSliderFromMouse(dragSlider, mx);
-            return true;
-        }
-        return super.mouseDragged(mx, my, button, dx, dy);
-    }
-
-    @Override
     public boolean mouseReleased(double mx, double my, int button) {
-        if (dragSlider >= 0) {
-            dragSlider = -1;
-            return true;
+        if (!touching) return super.mouseReleased(mx, my, button);
+        touching = false;
+        dragSlider = -1;
+        if (touchMode == 0) {
+            tap(mx, my);
+        } else if (touchMode == 1) {
+            long idle = System.currentTimeMillis() - lastTouchMs;
+            flingVel = idle > 90 ? 0f : Math.max(-4f, Math.min(4f, touchVel));
+            lastFlingMs = System.currentTimeMillis();
         }
-        return super.mouseReleased(mx, my, button);
+        touchMode = 0;
+        return true;
     }
 
     @Override
     public boolean mouseScrolled(double mx, double my, double horizontalAmount, double verticalAmount) {
         computeLayout();
+        flingVel = 0f;
         scroll = Math.max(0f, Math.min(maxScroll(), scroll - (float) verticalAmount * ROW_H));
         return true;
     }
@@ -439,7 +484,15 @@ public final class SettingsScreen extends Screen {
             return;
         }
         computeLayout();
-        scroll = Math.min(scroll, maxScroll());
+        if (flingVel != 0f) {
+            long now = System.currentTimeMillis();
+            long dt = Math.min(50L, Math.max(1L, now - lastFlingMs));
+            lastFlingMs = now;
+            scroll += flingVel * dt;
+            flingVel *= (float) Math.pow(0.94, dt / 16.0);
+            if (Math.abs(flingVel) < 0.03f || scroll <= 0f || scroll >= maxScroll()) flingVel = 0f;
+        }
+        scroll = Math.max(0f, Math.min(scroll, maxScroll()));
         ConfigManager.Config c = cfg();
         boolean dark = OverlayRenderer.isDark(c);
         int textC = dark ? 0xFFF2F4F8 : 0xFF1B1E25;
@@ -520,10 +573,10 @@ public final class SettingsScreen extends Screen {
             } else if (type == BUTTON) {
                 float bw = 160, bh = 24;
                 float x = cx + cw - 16 - bw, y = rowY + (ROW_H - bh) * 0.5f;
-                boolean accentBtn = row == 14;
+                boolean accentBtn = row == 13;
                 UiDraw.raised(ctx, x, y, bw, bh, 10, 1f, false,
                         op(accentBtn ? accent : raisedC), op(edgeDark), op(edgeLight), op(accent));
-                String label = row == 13 ? "Stop Playback" : (importing ? "Importing..." : "Import Songs");
+                String label = row == 12 ? "Stop Playback" : (importing ? "Importing..." : "Import Songs");
                 UiDraw.drawCenteredY(ctx, tr, label, x + bw * 0.5f, y + bh * 0.5f, 12,
                         op(accentBtn ? onAccent : softC), false);
             }

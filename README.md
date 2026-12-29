@@ -27,10 +27,10 @@ It brings the full LeviTunes feature set to Java Edition:
   panel, as normal on-screen lyrics, as 3D drum-style on-screen lyrics, and as
   **in-world 3D lyrics** (5x7 voxel glyphs rendered in the world; visible in
   third person / F5).
-- **Settings screen** — all 16 v1.12.4 options (Volume, UI Opacity, UI Scale,
+- **Settings screen** — the v1.12.4 options (Volume, UI Opacity, UI Scale,
   Auto Resolution Scale, UI Mode, Library Limit, Show Floating Button, Show
   Lyrics On Screen, Lyrics Style, World Lyrics Color, World Custom Color,
-  UI Style Classic/Glass/Blur, Panel size Compact/Large, Stop Playback,
+  UI Style Classic/Glass/Blur, Stop Playback,
   Import Songs, World Lyrics Glow), also reachable from Mod Menu when installed.
 - **Songs import** — Settings > Import Songs opens a native file dialog and
   copies the selected audio files into `levitunes/music`.
@@ -45,7 +45,7 @@ It brings the full LeviTunes feature set to Java Edition:
 
 ## Installation
 
-1. Build the mod (see below) or use `build/libs/levitunes-fabric-1.21.1-1.12.5.jar`.
+1. Build the mod (see below) or use `build/libs/levitunes-fabric-1.21.1-1.13.0.jar`.
 2. Put the jar in `.minecraft/mods` together with Fabric API.
 3. Launch Minecraft. Press **K** or click the floating headphone button to open
    the panel. Music can be added through **Settings > Import Songs**, by placing
