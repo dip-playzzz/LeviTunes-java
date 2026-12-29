@@ -38,7 +38,7 @@ each project for the exact text.
   Lyrics remain the property of their rights holders.
 
 ## Platform
-- **Fabric Loader, Fabric API, Loom** (FabricMC) and **Mod Menu** (TerraformersMC, optional).
+- **Fabric Loader, Fabric API, Loom** (FabricMC).
 - **Minecraft** is a trademark of Mojang AB. This is an unofficial mod.
 
 ## Ideas studied (no code copied)

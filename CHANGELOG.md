@@ -2,6 +2,16 @@
 
 Versions follow the Bedrock mod: a hotfix adds 1 to the last number.
 
+## 1.14.0
+- **Minecraft 1.21.11.** The mod now targets 1.21.11 (it no longer loads on 1.21.1). It uses
+  Mojang's official mappings, because Fabric stopped updating Yarn after 1.21.11.
+- **Floating headphone button removed.** Open the panel with **K** (rebind it in Controls);
+  press K or Esc again to close. The "Show Floating Button" and the unused
+  "Auto Resolution Scale" settings are gone.
+- Mod Menu integration removed (it was not registered anyway).
+- Source and search chips are wider so their text is not cut off.
+- World lyrics were rewritten for the new 1.21.11 renderer (untested).
+
 ## 1.13.2
 - **Draggable scrollbars.** Settings and the song list now have a scrollbar on the right edge
   that you can drag (or tap above/below the thumb to page).

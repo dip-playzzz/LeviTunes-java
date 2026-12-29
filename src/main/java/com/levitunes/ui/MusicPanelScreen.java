@@ -9,19 +9,23 @@ import com.levitunes.library.MusicTrack;
 import com.levitunes.lyrics.LyricsService;
 import com.levitunes.media.CoverService;
 import com.levitunes.online.YtItem;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.font.TextRenderer;
-import net.minecraft.client.gui.DrawContext;
-import net.minecraft.client.gui.screen.Screen;
-import net.minecraft.text.Text;
-import net.minecraft.util.Identifier;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.Font;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.client.input.CharacterEvent;
+import net.minecraft.client.input.KeyEvent;
+import net.minecraft.client.input.MouseButtonEvent;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.Identifier;
 
 import java.util.List;
 
 /**
  * The LeviTunes music panel, a Fabric Screen overlay that ports the v1.12.4
  * native panel of NativeMusicUi.cpp: header, search/source/sort row, scrolling
- * song list, lyrics view, player strip, popup menu and floating button.
+ * song list, lyrics view, player strip, popup menu.
  */
 public final class MusicPanelScreen extends Screen {
     // Layout constants (panel base units, identical to NativeMusicUi.cpp).
@@ -30,7 +34,7 @@ public final class MusicPanelScreen extends Screen {
     private static final float LARGE_W = 760f, LARGE_H = 470f;
     private static final float HEADER_H = 60f;
     private static final float SEARCH_Y = 68f, SEARCH_H = 38f;
-    private static final float SRCH_W = 222f, SRC_X = 244f, SRC_W = 118f, SORT_X = 370f, SORT_W = 100f;
+    private static final float SRCH_W = 196f, SRC_X = 218f, SRC_W = 144f, SORT_X = 370f, SORT_W = 100f;
     private static final float LIST_X = 14f, LIST_Y = 116f, LIST_W = 456f, LIST_H = 250f;
     private static final float ROW_PITCH = 48f, ROW_H = 44f, GUTTER = 12f;
     private static final float CARD_X = 486f, CARD_Y = 68f, CARD_W = 264f, CARD_H = 298f;
@@ -67,24 +71,23 @@ public final class MusicPanelScreen extends Screen {
     private boolean scrollTouching, scrolling;
     private boolean sbDrag;          // dragging the list scrollbar
     private float sbGrab;
-    private boolean fabTouching;
     private float touchStartY, lastTouchY, scrollStartPx, scrollVel;
     private long lastTouchMs;
 
     // Palette (set every frame in applyPalette).
     private ConfigManager.Config cfg;
-    private TextRenderer tr;
+    private Font tr;
     private boolean dark, glass, realGlass, playing;
     private int textC, softC, mutedC, dimC, accent, accentDn, onAccent, amber;
     private int edgeDark, edgeLight, cardC, raisedC, insetC, selC, hoverC, menuC, accentSoft;
 
     public MusicPanelScreen(LeviTunesController controller, OverlayRenderer overlay) {
-        super(Text.literal("LeviTunes"));
+        super(Component.literal("LeviTunes"));
         this.controller = controller;
         this.overlay = overlay;
     }
 
-    public static void open(MinecraftClient mc, LeviTunesController controller, OverlayRenderer overlay) {
+    public static void open(Minecraft mc, LeviTunesController controller, OverlayRenderer overlay) {
         mc.setScreen(new MusicPanelScreen(controller, overlay));
     }
 
@@ -104,27 +107,24 @@ public final class MusicPanelScreen extends Screen {
         controller.closeMenu();
         controller.showLyrics = false;
         controller.searchActive = false;
-        overlay.cancelFabPress();
     }
 
     @Override
-    public boolean shouldPause() {
+    public boolean isPauseScreen() {
         return false;
     }
 
     @Override
     public void removed() {
         super.removed();
-        fabTouching = false;
         saveState();
         controller.searchActive = false;
-        overlay.cancelFabPress();
     }
 
     @Override
-    public void close() {
+    public void onClose() {
         saveState();
-        super.close();
+        super.onClose();
     }
 
     private void saveState() {
@@ -137,9 +137,9 @@ public final class MusicPanelScreen extends Screen {
 
     private float[] layout() {
         cfg = controller.config().config();
-        MinecraftClient mc = MinecraftClient.getInstance();
-        float screenW = mc.getWindow().getScaledWidth();
-        float screenH = mc.getWindow().getScaledHeight();
+        Minecraft mc = Minecraft.getInstance();
+        float screenW = mc.getWindow().getGuiScaledWidth();
+        float screenH = mc.getWindow().getGuiScaledHeight();
         float manual = TextUtilClamp.clamp(cfg.uiScalePercent / 100f, 0.40f, 1.50f);
         float baseW = LARGE_W;
         float baseH = LARGE_H;
@@ -274,14 +274,37 @@ public final class MusicPanelScreen extends Screen {
 
     // ---- pointer handling -----------------------------------------------------
 
+    // ---- 1.21.11 input events: unpack and hand over to the handlers below ----------
+
     @Override
-    public boolean mouseClicked(double mx, double my, int button) {
-        if (button != 0) return super.mouseClicked(mx, my, button);
+    public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
+        return doMouseClicked(event.x(), event.y(), event.button());
+    }
+
+    @Override
+    public boolean mouseDragged(MouseButtonEvent event, double dx, double dy) {
+        return doMouseDragged(event.x(), event.y(), event.button(), dx, dy);
+    }
+
+    @Override
+    public boolean mouseReleased(MouseButtonEvent event) {
+        return doMouseReleased(event.x(), event.y(), event.button());
+    }
+
+    @Override
+    public boolean keyPressed(KeyEvent event) {
+        return doKeyPressed(event.key(), event.scancode(), event.modifiers());
+    }
+
+    @Override
+    public boolean charTyped(CharacterEvent event) {
+        return doCharTyped((char) event.codepoint(), event.modifiers());
+    }
+
+
+    private boolean doMouseClicked(double mx, double my, int button) {
+        if (button != 0) return false;
         if (overlay.isLyricsDragging()) overlay.endLyricsDrag();
-        if (overlay.beginFabDrag(mx, my)) {
-            fabTouching = true;
-            return true;
-        }
         if (overlay.lyricsHit(mx, my) && !insidePanel(mx, my, layout())) {
             overlay.beginLyricsDrag(mx, my);
             return true;
@@ -335,15 +358,10 @@ public final class MusicPanelScreen extends Screen {
         return mx >= l[0] && my >= l[1] && mx <= l[0] + l[2] && my <= l[1] + l[3];
     }
 
-    @Override
-    public boolean mouseDragged(double mx, double my, int button, double dx, double dy) {
-        if (button != 0) return super.mouseDragged(mx, my, button, dx, dy);
+    private boolean doMouseDragged(double mx, double my, int button, double dx, double dy) {
+        if (button != 0) return false;
         if (overlay.isLyricsDragging()) {
             overlay.dragLyricsTo(mx, my);
-            return true;
-        }
-        if (fabTouching) {
-            overlay.dragFabTo(mx, my);
             return true;
         }
         float[] l = layout();
@@ -355,11 +373,11 @@ public final class MusicPanelScreen extends Screen {
             return true;
         }
         if (dragging) {
-            MinecraftClient mc = MinecraftClient.getInstance();
+            Minecraft mc = Minecraft.getInstance();
             panelX = (float) mx - dragOffX;
             panelY = (float) my - dragOffY;
-            panelX = TextUtilClamp.clamp(panelX, 0f, Math.max(0f, mc.getWindow().getScaledWidth() - l[2]));
-            panelY = TextUtilClamp.clamp(panelY, 0f, Math.max(0f, mc.getWindow().getScaledHeight() - l[3]));
+            panelX = TextUtilClamp.clamp(panelX, 0f, Math.max(0f, mc.getWindow().getGuiScaledWidth() - l[2]));
+            panelY = TextUtilClamp.clamp(panelY, 0f, Math.max(0f, mc.getWindow().getGuiScaledHeight() - l[3]));
             return true;
         }
         if (scrollTouching) {
@@ -392,17 +410,10 @@ public final class MusicPanelScreen extends Screen {
         return true;
     }
 
-    @Override
-    public boolean mouseReleased(double mx, double my, int button) {
-        if (button != 0) return super.mouseReleased(mx, my, button);
+    private boolean doMouseReleased(double mx, double my, int button) {
+        if (button != 0) return false;
         if (overlay.isLyricsDragging()) {
             overlay.endLyricsDrag();
-            return true;
-        }
-        if (fabTouching) {
-            fabTouching = false;
-            int result = overlay.endFabDrag(mx, my);
-            if (result == 2) close();
             return true;
         }
         float[] l = layout();
@@ -504,12 +515,12 @@ public final class MusicPanelScreen extends Screen {
             return;
         }
         if (control == C_SETTINGS) {
-            MinecraftClient mc = MinecraftClient.getInstance();
+            Minecraft mc = Minecraft.getInstance();
             mc.setScreen(new SettingsScreen(this));
             return;
         }
         if (control == C_CLOSE) {
-            close();
+            onClose();
             return;
         }
         if (control == C_LYRICS) {
@@ -567,8 +578,7 @@ public final class MusicPanelScreen extends Screen {
         saveState();
     }
 
-    @Override
-    public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
+    private boolean doKeyPressed(int keyCode, int scanCode, int modifiers) {
         if (controller.searchActive) {
             if (keyCode == 259) {   // backspace
                 controller.backspaceSearch();
@@ -587,15 +597,14 @@ public final class MusicPanelScreen extends Screen {
             }
             return true;
         }
-        if (keyCode == 256) {
-            close();
+        if (keyCode == 256 || keyCode == 75) {   // Esc, or K again, closes the panel
+            onClose();
             return true;
         }
-        return super.keyPressed(keyCode, scanCode, modifiers);
+        return false;
     }
 
-    @Override
-    public boolean charTyped(char chr, int modifiers) {
+    private boolean doCharTyped(char chr, int modifiers) {
         if (controller.searchActive) {
             if (chr >= 32 && chr != 127) {
                 controller.appendSearchText(String.valueOf(chr));
@@ -604,7 +613,7 @@ public final class MusicPanelScreen extends Screen {
             }
             return true;
         }
-        return super.charTyped(chr, modifiers);
+        return false;
     }
 
     @Override
@@ -655,53 +664,54 @@ public final class MusicPanelScreen extends Screen {
         return UiDraw.opacity(color, cfg.uiOpacityPercent);
     }
 
-    private void rrect(DrawContext ctx, float x, float y, float w, float h, float r, int color) {
+    private void rrect(GuiGraphics ctx, float x, float y, float w, float h, float r, int color) {
         UiDraw.roundRect(ctx, x, y, w, h, r, op(color));
     }
 
-    private void circle(DrawContext ctx, float cx, float cy, float r, int color) {
+    private void circle(GuiGraphics ctx, float cx, float cy, float r, int color) {
         UiDraw.circle(ctx, cx, cy, r, op(color));
     }
 
-    private void tri(DrawContext ctx, float x1, float y1, float x2, float y2, float x3, float y3, int color) {
+    private void tri(GuiGraphics ctx, float x1, float y1, float x2, float y2, float x3, float y3, int color) {
         UiDraw.triangle(ctx, x1, y1, x2, y2, x3, y3, op(color));
     }
 
-    private void line(DrawContext ctx, float x1, float y1, float x2, float y2, float w, int color) {
+    private void line(GuiGraphics ctx, float x1, float y1, float x2, float y2, float w, int color) {
         UiDraw.line(ctx, x1, y1, x2, y2, w, op(color));
     }
 
-    private void raised(DrawContext ctx, float x, float y, float w, float h, float radius, float s, int face) {
+    private void raised(GuiGraphics ctx, float x, float y, float w, float h, float radius, float s, int face) {
         UiDraw.raised(ctx, x, y, w, h, radius, s, glass, op(face), op(edgeDark), op(edgeLight), op(accent));
     }
 
-    private void inset(DrawContext ctx, float x, float y, float w, float h, float radius, float s, int face) {
+    private void inset(GuiGraphics ctx, float x, float y, float w, float h, float radius, float s, int face) {
         rrect(ctx, x, y, w, h, radius, face);
         float inner = Math.max(radius * 0.8f, 2f * s);
         rrect(ctx, x + inner, y + 1f * s, w - inner * 2f, 1.6f * s, 0.8f * s, edgeDark);
         rrect(ctx, x + inner, y + h - 2f * s, w - inner * 2f, 1f * s, 0.5f * s, edgeLight);
     }
 
-    private void text(DrawContext ctx, String s, float x, float y, float size, int color) {
+    private void text(GuiGraphics ctx, String s, float x, float y, float size, int color) {
         UiDraw.drawText(ctx, tr, s, x, y, size, op(color), false);
     }
 
-    private void textFlow(DrawContext ctx, String s, float x, float y, float size, float maxW, int color) {
+    private void textFlow(GuiGraphics ctx, String s, float x, float y, float size, float maxW, int color) {
         UiDraw.drawTextFlow(ctx, tr, s, x, y, size, maxW, op(color), false);
     }
 
-    private void textCenteredBox(DrawContext ctx, float x, float y, float w, float h,
+    private void textCenteredBox(GuiGraphics ctx, float x, float y, float w, float h,
                                  float size, String s, int color) {
         if (s == null || s.isEmpty()) return;
         float tw = UiDraw.width(tr, s, size);
         UiDraw.drawText(ctx, tr, s, x + (w - tw) * 0.5f, y + (h - size) * 0.5f, size, op(color), false);
     }
 
-    private void drawCover(DrawContext ctx, float x, float y, float w, float h, CoverService.CoverInfo info) {
+    private void drawCover(GuiGraphics ctx, float x, float y, float w, float h, CoverService.CoverInfo info) {
         if (info == null || !info.ready || info.texture == null) return;
         Identifier tex = info.texture;
-        ctx.drawTexture(tex, Math.round(x), Math.round(y), Math.round(w), Math.round(h),
-                0f, 0f, info.textureWidth, info.textureHeight, info.textureWidth, info.textureHeight);
+        ctx.blit(RenderPipelines.GUI_TEXTURED, tex, Math.round(x), Math.round(y), 0f, 0f,
+                Math.round(w), Math.round(h), info.textureWidth, info.textureHeight,
+                info.textureWidth, info.textureHeight);
     }
 
     private static boolean coverReady(CoverService.CoverInfo info) {
@@ -710,19 +720,19 @@ public final class MusicPanelScreen extends Screen {
 
     // ---- icons -------------------------------------------------------------------
 
-    private void iconSearch(DrawContext ctx, float cx, float cy, float u, int color, int bg) {
+    private void iconSearch(GuiGraphics ctx, float cx, float cy, float u, int color, int bg) {
         circle(ctx, cx - 1.2f * u, cy - 1.2f * u, 6.2f * u, color);
         circle(ctx, cx - 1.2f * u, cy - 1.2f * u, 3.9f * u, bg);
         line(ctx, cx + 2.8f * u, cy + 2.8f * u, cx + 8.0f * u, cy + 8.0f * u, 2.6f * u, color);
     }
 
-    private void iconClose(DrawContext ctx, float cx, float cy, float u, int color) {
+    private void iconClose(GuiGraphics ctx, float cx, float cy, float u, int color) {
         float r = 5.5f * u;
         line(ctx, cx - r, cy - r, cx + r, cy + r, 2.2f * u, color);
         line(ctx, cx - r, cy + r, cx + r, cy - r, 2.2f * u, color);
     }
 
-    private void iconSort(DrawContext ctx, float cx, float cy, float u, int color) {
+    private void iconSort(GuiGraphics ctx, float cx, float cy, float u, int color) {
         for (int i = 0; i < 3; i++) {
             float w = (10f - i * 2.5f) * u;
             float y = cy - 6f * u + i * 5f * u;
@@ -731,13 +741,13 @@ public final class MusicPanelScreen extends Screen {
         }
     }
 
-    private void drawRowDots(DrawContext ctx, float x, float top, float s, boolean pressed, int color) {
+    private void drawRowDots(GuiGraphics ctx, float x, float top, float s, boolean pressed, int color) {
         float cy = top + 22f * s;
         if (pressed) circle(ctx, x, cy, 13f * s, hoverC);
         for (int i = -1; i <= 1; i++) circle(ctx, x, cy + i * 5.6f * s, 1.9f * s, color);
     }
 
-    private void drawShuffle(DrawContext ctx, float cx, float cy, float u, int color) {
+    private void drawShuffle(GuiGraphics ctx, float cx, float cy, float u, int color) {
         line(ctx, cx - 9f * u, cy - 5f * u, cx - 3.5f * u, cy - 5f * u, 2.2f * u, color);
         line(ctx, cx - 3.5f * u, cy - 5f * u, cx + 3.5f * u, cy + 5f * u, 2.2f * u, color);
         line(ctx, cx + 3.5f * u, cy + 5f * u, cx + 7f * u, cy + 5f * u, 2.2f * u, color);
@@ -748,17 +758,17 @@ public final class MusicPanelScreen extends Screen {
         tri(ctx, cx + 10f * u, cy + 5f * u, cx + 6f * u, cy + 1.5f * u, cx + 6f * u, cy + 8.5f * u, color);
     }
 
-    private void drawPrev(DrawContext ctx, float cx, float cy, float u, int color) {
+    private void drawPrev(GuiGraphics ctx, float cx, float cy, float u, int color) {
         rrect(ctx, cx - 9f * u, cy - 7.5f * u, 2.6f * u, 15f * u, 1.2f * u, color);
         tri(ctx, cx + 7.5f * u, cy - 8f * u, cx + 7.5f * u, cy + 8f * u, cx - 5.5f * u, cy, color);
     }
 
-    private void drawNext(DrawContext ctx, float cx, float cy, float u, int color) {
+    private void drawNext(GuiGraphics ctx, float cx, float cy, float u, int color) {
         tri(ctx, cx - 7.5f * u, cy - 8f * u, cx - 7.5f * u, cy + 8f * u, cx + 5.5f * u, cy, color);
         rrect(ctx, cx + 6.4f * u, cy - 7.5f * u, 2.6f * u, 15f * u, 1.2f * u, color);
     }
 
-    private void drawPlayPause(DrawContext ctx, float cx, float cy, float u, boolean isPlaying, int color) {
+    private void drawPlayPause(GuiGraphics ctx, float cx, float cy, float u, boolean isPlaying, int color) {
         if (isPlaying) {
             rrect(ctx, cx - 6.5f * u, cy - 8f * u, 4.6f * u, 16f * u, 1.6f * u, color);
             rrect(ctx, cx + 1.9f * u, cy - 8f * u, 4.6f * u, 16f * u, 1.6f * u, color);
@@ -767,7 +777,7 @@ public final class MusicPanelScreen extends Screen {
         }
     }
 
-    private void roundedOutline(DrawContext ctx, float x, float y, float w, float h,
+    private void roundedOutline(GuiGraphics ctx, float x, float y, float w, float h,
                                 float radius, float thick, int color) {
         // Four straight sides plus sampled corner arcs.
         line(ctx, x + radius, y, x + w - radius, y, thick, color);
@@ -791,14 +801,14 @@ public final class MusicPanelScreen extends Screen {
         }
     }
 
-    private void drawLoop(DrawContext ctx, float cx, float cy, float u, int loopMode, int color) {
+    private void drawLoop(GuiGraphics ctx, float cx, float cy, float u, int loopMode, int color) {
         roundedOutline(ctx, cx - 9.5f * u, cy - 6.5f * u, 19f * u, 13f * u, 4.5f * u, 2.1f * u, color);
         tri(ctx, cx + 9.5f * u, cy - 10.5f * u, cx + 5.5f * u, cy - 8.5f * u, cx + 9.5f * u, cy - 4.5f * u, color);
         if (loopMode == 2) textCenteredBox(ctx, cx - 5f * u, cy - 5.5f * u, 10f * u, 11f * u,
                 9f * u, "1", color);
     }
 
-    private void drawVolumeIcon(DrawContext ctx, float cx, float cy, float u, boolean muted, int color) {
+    private void drawVolumeIcon(GuiGraphics ctx, float cx, float cy, float u, boolean muted, int color) {
         rrect(ctx, cx - 9f * u, cy - 3f * u, 4f * u, 6f * u, 1f * u, color);
         tri(ctx, cx - 5f * u, cy - 3.5f * u, cx - 5f * u, cy + 3.5f * u, cx + 1f * u, cy - 8f * u, color);
         tri(ctx, cx - 5f * u, cy + 3.5f * u, cx + 1f * u, cy + 8f * u, cx + 1f * u, cy - 8f * u, color);
@@ -813,7 +823,7 @@ public final class MusicPanelScreen extends Screen {
         }
     }
 
-    private void drawGear(DrawContext ctx, float cx, float cy, float u, int color, int hole) {
+    private void drawGear(GuiGraphics ctx, float cx, float cy, float u, int color, int hole) {
         for (int i = 0; i < 8; i++) {
             double a = i * Math.PI / 4.0;
             circle(ctx, cx + (float) Math.cos(a) * 6.6f * u, cy + (float) Math.sin(a) * 6.6f * u,
@@ -851,10 +861,10 @@ public final class MusicPanelScreen extends Screen {
     // ---- rendering ---------------------------------------------------------------
 
     @Override
-    public void render(DrawContext ctx, int mouseX, int mouseY, float delta) {
+    public void render(GuiGraphics ctx, int mouseX, int mouseY, float delta) {
         cfg = controller.config().config();
         applyPalette(cfg);
-        tr = this.textRenderer;
+        tr = this.font;
         float[] l = layout();
         float px = l[0], py = l[1], pw = l[2], ph = l[3], s = l[4];
 
@@ -1006,8 +1016,8 @@ public final class MusicPanelScreen extends Screen {
                 text(ctx, "Create", sortX + 40f * s, rowY + 10f * s, bodyFont, accent);
             } else if (controller.online) {
                 iconSearch(ctx, sortX + 22f * s, rowY + 18f * s, 0.6f * s, accent, raisedC);
-                text(ctx, controller.onlineState == LeviTunesController.STATE_BUSY ? "Searching" : "Search",
-                        sortX + 38f * s, rowY + 10f * s, bodyFont, accent);
+                textFlow(ctx, controller.onlineState == LeviTunesController.STATE_BUSY ? "Searching" : "Search",
+                        sortX + 38f * s, rowY + 10f * s, bodyFont, sortW - 44f * s, accent);
             } else {
                 iconSort(ctx, sortX + 18f * s, rowY + 19f * s, 0.6f * s, mutedC);
                 String sortText = controller.sortMode == 0 ? "Custom"
@@ -1065,15 +1075,12 @@ public final class MusicPanelScreen extends Screen {
         // --- popup menu ------------------------------------------------------------
         if (controller.menuOpen && !controller.menuEntries.isEmpty()) drawMenu(ctx, px, py, pw, ph, s, bodyFont, smallFont);
 
-        // Floating button drawn last so it stays on top of the panel.
-        overlay.drawFab(ctx, true);
-
         // The screen is a true overlay: no background dim/blur is drawn.
     }
 
 
     /** Right column: cover, title, artist and the next songs in the queue. */
-    private void drawNowCard(DrawContext ctx, float px, float py, float s, float bodyFont, float smallFont) {
+    private void drawNowCard(GuiGraphics ctx, float px, float py, float s, float bodyFont, float smallFont) {
         AudioEngine.Snapshot snap = controller.engine().snapshot();
         boolean onlineNow = snap.hasMedia && snap.path.startsWith("yt:");
         int selected = controller.selectedGlobalIndex();
@@ -1123,7 +1130,7 @@ public final class MusicPanelScreen extends Screen {
         }
     }
 
-    private void drawLocalRows(DrawContext ctx, float listX, float listY, float rowW, float s,
+    private void drawLocalRows(GuiGraphics ctx, float listX, float listY, float rowW, float s,
                                int first, int end, float viewTop, float viewBottom,
                                AudioEngine.Snapshot snap, float bodyFont, float smallFont) {
         boolean isPlaying = snap.playing;
@@ -1178,7 +1185,7 @@ public final class MusicPanelScreen extends Screen {
         return controller.covers().thumbCover(item.id, item.thumb);
     }
 
-    private void drawOnlineRows(DrawContext ctx, float listX, float listY, float rowW, float s,
+    private void drawOnlineRows(GuiGraphics ctx, float listX, float listY, float rowW, float s,
                                 int first, int end, float viewTop, float viewBottom,
                                 AudioEngine.Snapshot snap, float bodyFont, float smallFont) {
         boolean isPlaying = snap.playing;
@@ -1245,7 +1252,7 @@ public final class MusicPanelScreen extends Screen {
         }
     }
 
-    private void drawLyricsView(DrawContext ctx, float listX, float listY, float listW, float listH,
+    private void drawLyricsView(GuiGraphics ctx, float listX, float listY, float listW, float listH,
                                 float s, AudioEngine.Snapshot snap, float bodyFont, float smallFont) {
         float lx = listX + listW * 0.5f;
         float lw = listW - 48f * s;
@@ -1278,7 +1285,7 @@ public final class MusicPanelScreen extends Screen {
         }
     }
 
-    private void drawOnlineEmpty(DrawContext ctx, float listX, float listY, float listW, float s,
+    private void drawOnlineEmpty(GuiGraphics ctx, float listX, float listY, float listW, float s,
                                  float bodyFont, float smallFont) {
         boolean inList = controller.onlineView == LeviTunesController.VIEW_LIST;
         String headline = controller.onlineFilter == 1 ? "Search albums"
@@ -1306,7 +1313,7 @@ public final class MusicPanelScreen extends Screen {
         textFlow(ctx, detail, listX + 24f * s, listY + 98f * s, smallFont, listW - 48f * s, mutedC);
     }
 
-    private void drawPlayer(DrawContext ctx, float px, float py, float pw, float ph, float s,
+    private void drawPlayer(GuiGraphics ctx, float px, float py, float pw, float ph, float s,
                             AudioEngine.Snapshot snap, boolean onlineNow,
                             float bodyFont, float smallFont) {
         float stripX = px + PLAYER_X * s, stripY = py + PLAYER_Y * s;
@@ -1427,7 +1434,7 @@ public final class MusicPanelScreen extends Screen {
                 (pressedControl == C_VOLUME ? 6f : 4f) * s, textC);
     }
 
-    private void drawMenu(DrawContext ctx, float px, float py, float pw, float ph, float s,
+    private void drawMenu(GuiGraphics ctx, float px, float py, float pw, float ph, float s,
                           float bodyFont, float smallFont) {
         float[] m = menuGeometry(px, py, ph, s);
         float mx = m[0], my = m[1], mw = m[2], mh = m[3];

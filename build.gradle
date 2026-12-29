@@ -1,19 +1,18 @@
 plugins {
-    id 'fabric-loom' version '1.8.13'
+    id 'net.fabricmc.fabric-loom-remap' version "${loom_version}"
     id 'java'
 }
 
-version = '1.13.2'
+version = '1.14.0'
 group = 'com.levitunes'
 
 base {
-    archivesName = 'levitunes-fabric-1.21.1'
+    archivesName = 'levitunes-fabric-1.21.11'
 }
 
 repositories {
     mavenCentral()
     maven { url = 'https://jitpack.io' }
-    maven { url = 'https://maven.terraformersmc.com/releases/' }
 }
 
 configurations {
@@ -21,11 +20,10 @@ configurations {
 }
 
 dependencies {
-    minecraft "com.mojang:minecraft:1.21.1"
-    mappings "net.fabricmc:yarn:1.21.1+build.3:v2"
-    modImplementation "net.fabricmc:fabric-loader:0.16.14"
-    modImplementation "net.fabricmc.fabric-api:fabric-api:0.116.19+1.21.1"
-    modCompileOnly "com.terraformersmc:modmenu:11.0.2"
+    minecraft "com.mojang:minecraft:${project.minecraft_version}"
+    mappings loom.officialMojangMappings()
+    modImplementation "net.fabricmc:fabric-loader:${project.loader_version}"
+    modImplementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_api_version}"
 
     // Bundled as Fabric jar-in-jar libraries so no shading/relocation is needed
     // and no library can clash with the game's own classpath.

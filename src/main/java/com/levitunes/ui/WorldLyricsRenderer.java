@@ -3,15 +3,11 @@ package com.levitunes.ui;
 import com.levitunes.LeviTunesMod;
 import com.levitunes.config.ConfigManager;
 import com.levitunes.core.LeviTunesController;
-import com.mojang.blaze3d.systems.RenderSystem;
-import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderContext;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.render.BufferBuilder;
-import net.minecraft.client.render.RenderLayer;
-import net.minecraft.client.render.Tessellator;
-import net.minecraft.client.render.VertexFormat;
-import net.minecraft.client.render.VertexFormats;
-import net.minecraft.util.math.Vec3d;
+import com.mojang.blaze3d.vertex.VertexConsumer;
+import net.fabricmc.fabric.api.client.rendering.v1.world.WorldRenderContext;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.rendertype.RenderTypes;
+import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix4f;
 
 /**
@@ -36,7 +32,7 @@ public final class WorldLyricsRenderer {
     private static volatile long lastWorldMs;
     private static String status = "waiting: not in a game";
 
-    private static Vec3d anchor;
+    private static Vec3 anchor;
     private static boolean anchorValid;
     private static int anchorSerial = -1;
     private static Object anchorWorld;
@@ -217,8 +213,8 @@ public final class WorldLyricsRenderer {
     }
 
     public static void render(WorldRenderContext ctx) {
-        MinecraftClient mc = MinecraftClient.getInstance();
-        if (mc == null || mc.world == null || mc.player == null) return;
+        Minecraft mc = Minecraft.getInstance();
+        if (mc == null || mc.level == null || mc.player == null) return;
         long now = System.currentTimeMillis();
         lastWorldMs = now;
         LeviTunesController controller = LeviTunesMod.controller();
@@ -246,34 +242,34 @@ public final class WorldLyricsRenderer {
             return;
         }
 
-        Vec3d cam = ctx.camera().getPos();
-        Vec3d eye = mc.player.getEyePos();
-        boolean third = eye.squaredDistanceTo(cam) > 6.25; // > 2.5 blocks
-        if (!anchorValid || anchorSerial != textSerial || anchorWorld != mc.world
+        Vec3 cam = ctx.worldState().cameraRenderState.pos;
+        Vec3 eye = mc.player.getEyePosition();
+        boolean third = eye.distanceToSqr(cam) > 6.25; // > 2.5 blocks
+        if (!anchorValid || anchorSerial != textSerial || anchorWorld != mc.level
                 || anchorPlayer != mc.player) {
-            double yaw = Math.toRadians(mc.player.getYaw());
-            Vec3d fwd = new Vec3d(-Math.sin(yaw), 0.0, Math.cos(yaw));
-            Vec3d from = third ? eye : cam;
-            anchor = from.add(fwd.multiply(third ? 4.2 : 5.4))
+            double yaw = Math.toRadians(mc.player.getYRot());
+            Vec3 fwd = new Vec3(-Math.sin(yaw), 0.0, Math.cos(yaw));
+            Vec3 from = third ? eye : cam;
+            anchor = from.add(fwd.scale(third ? 4.2 : 5.4))
                     .add(0.0, third ? 0.9 : 0.35, 0.0);
             anchorValid = true;
             anchorSerial = textSerial;
-            anchorWorld = mc.world;
+            anchorWorld = mc.level;
             anchorPlayer = mc.player;
             spawnMs = now;
         } else {
             double dx = anchor.x - cam.x, dz = anchor.z - cam.z;
             if (dx * dx + dz * dz > 18.0 * 18.0) {
-                double yaw = Math.toRadians(mc.player.getYaw());
-                Vec3d fwd = new Vec3d(-Math.sin(yaw), 0.0, Math.cos(yaw));
-                Vec3d from = third ? eye : cam;
-                anchor = from.add(fwd.multiply(third ? 4.2 : 5.4))
+                double yaw = Math.toRadians(mc.player.getYRot());
+                Vec3 fwd = new Vec3(-Math.sin(yaw), 0.0, Math.cos(yaw));
+                Vec3 from = third ? eye : cam;
+                anchor = from.add(fwd.scale(third ? 4.2 : 5.4))
                         .add(0.0, third ? 0.9 : 0.35, 0.0);
                 spawnMs = now;
             }
         }
 
-        Vec3d rel = anchor.subtract(cam);
+        Vec3 rel = anchor.subtract(cam);
         double hl = Math.sqrt(rel.x * rel.x + rel.z * rel.z);
         if (hl < 0.6) return;
         double[] dir = { rel.x / hl, 0.0, rel.z / hl };
@@ -300,9 +296,8 @@ public final class WorldLyricsRenderer {
         float hueBase = (now % 6000L) / 6000f;
 
         try {
-            Tessellator tess = Tessellator.getInstance();
-            BufferBuilder buf = tess.begin(VertexFormat.DrawMode.QUADS, VertexFormats.POSITION_COLOR);
-            Matrix4f mat = ctx.matrixStack().peek().getPositionMatrix();
+            VertexConsumer buf = ctx.consumers().getBuffer(RenderTypes.debugQuads());
+            Matrix4f mat = ctx.matrices().last().pose();
 
             if (halo) {
                 float hr = 0.25f, hg = 0.95f, hb = 0.75f;
@@ -323,10 +318,10 @@ public final class WorldLyricsRenderer {
                     double trx = tlx + right[0] * haloSize, tryy = tly + right[1] * haloSize, trz = tlz + right[2] * haloSize;
                     double blx = tlx - up[0] * haloSize, bly = tly - up[1] * haloSize, blz = tlz - up[2] * haloSize;
                     float a = alpha * 0.22f;
-                    buf.vertex(mat, (float) blx, (float) bly, (float) blz).color(hr, hg, hb, a);
-                    buf.vertex(mat, (float) (blx + right[0] * haloSize), (float) (bly + right[1] * haloSize), (float) (blz + right[2] * haloSize)).color(hr, hg, hb, a);
-                    buf.vertex(mat, (float) trx, (float) tryy, (float) trz).color(hr, hg, hb, a);
-                    buf.vertex(mat, (float) tlx, (float) tly, (float) tlz).color(hr, hg, hb, a);
+                    buf.addVertex(mat, (float) blx, (float) bly, (float) blz).setColor(hr, hg, hb, a);
+                    buf.addVertex(mat, (float) (blx + right[0] * haloSize), (float) (bly + right[1] * haloSize), (float) (blz + right[2] * haloSize)).setColor(hr, hg, hb, a);
+                    buf.addVertex(mat, (float) trx, (float) tryy, (float) trz).setColor(hr, hg, hb, a);
+                    buf.addVertex(mat, (float) tlx, (float) tly, (float) tlz).setColor(hr, hg, hb, a);
                 }
             }
 
@@ -366,21 +361,13 @@ public final class WorldLyricsRenderer {
                     double trx = tlx + right[0] * size, tryy = tly + right[1] * size, trz = tlz + right[2] * size;
                     double blx = tlx - up[0] * size, bly = tly - up[1] * size, blz = tlz - up[2] * size;
                     double brx = trx - up[0] * size, bry = tryy - up[1] * size, brz = trz - up[2] * size;
-                    buf.vertex(mat, (float) blx, (float) bly, (float) blz).color(r, g, b, alpha);
-                    buf.vertex(mat, (float) brx, (float) bry, (float) brz).color(r, g, b, alpha);
-                    buf.vertex(mat, (float) trx, (float) tryy, (float) trz).color(r, g, b, alpha);
-                    buf.vertex(mat, (float) tlx, (float) tly, (float) tlz).color(r, g, b, alpha);
+                    buf.addVertex(mat, (float) blx, (float) bly, (float) blz).setColor(r, g, b, alpha);
+                    buf.addVertex(mat, (float) brx, (float) bry, (float) brz).setColor(r, g, b, alpha);
+                    buf.addVertex(mat, (float) trx, (float) tryy, (float) trz).setColor(r, g, b, alpha);
+                    buf.addVertex(mat, (float) tlx, (float) tly, (float) tlz).setColor(r, g, b, alpha);
                 }
             }
 
-            RenderSystem.enableBlend();
-            RenderSystem.defaultBlendFunc();
-            RenderSystem.disableCull();
-            RenderSystem.depthMask(false);
-            RenderLayer.getDebugQuads().draw(buf.end());
-            RenderSystem.depthMask(true);
-            RenderSystem.enableCull();
-            RenderSystem.disableBlend();
             lastDrawMs = now;
             status = "drawing";
         } catch (Throwable t) {

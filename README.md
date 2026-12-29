@@ -1,7 +1,7 @@
-# LeviTunes for Fabric (Minecraft Java Edition 1.21.1)
+# LeviTunes for Fabric (Minecraft Java Edition 1.21.11)
 
 A Fabric client mod port of **LeviTunes v1.12.4** (Minecraft Bedrock Android)
-to Minecraft Java Edition **1.21.1** on Java 21.
+to Minecraft Java Edition **1.21.11** on Java 21.
 
 It brings the full LeviTunes feature set to Java Edition:
 
@@ -9,13 +9,10 @@ It brings the full LeviTunes feature set to Java Edition:
   `Download` and `Downloads` folders, reads tags, duration and embedded /
   sidecar / folder cover art with `jaudiotagger`, and supports MP3, OGG Vorbis,
   FLAC, WAV and M4A/AAC playback.
-- **Music panel** (`K` or the floating headphone button) — the v1.12.4 panel
-  layout: header with animated logo bars, status chip, Settings and Close
+- **Music panel** (press `K`) — header with animated logo bars, status chip, Settings and Close
   buttons, search / source / sort row, scrolling song list with drag,
   momentum fling and scrollbar, player strip with shuffle, previous,
   play/pause, next, loop, seek bar, volume bar and mute.
-- **Floating headphone button** — draggable HUD button shown when no screen is
-  open (`MouseMixin` routes its clicks), hidden while a screen is open.
 - **Online source (YouTube Music)** — search songs / albums / playlists, paste
   a playlist link, browse albums and playlists, stream through `NewPipeExtractor`,
   save (download) songs to the local library with cover and `.lrc` sidecars,
@@ -27,27 +24,25 @@ It brings the full LeviTunes feature set to Java Edition:
   panel, as normal on-screen lyrics, as 3D drum-style on-screen lyrics, and as
   **in-world 3D lyrics** (5x7 voxel glyphs rendered in the world; visible in
   third person / F5).
-- **Settings screen** — the v1.12.4 options (Volume, UI Opacity, UI Scale,
-  Auto Resolution Scale, UI Mode, Library Limit, Show Floating Button, Show
-  Lyrics On Screen, Lyrics Style, World Lyrics Color, World Custom Color,
+- **Settings screen** — Volume, UI Opacity, UI Scale,
+  UI Mode, Library Limit, Show Lyrics On Screen, Lyrics Style, World Lyrics Color, World Custom Color,
   UI Style Classic/Glass/Blur, Stop Playback,
-  Import Songs, World Lyrics Glow), also reachable from Mod Menu when installed.
+  Import Songs, World Lyrics Glow).
 - **Songs import** — Settings > Import Songs opens a native file dialog and
   copies the selected audio files into `levitunes/music`.
 
 ## Requirements
 
-- Minecraft **1.21.1** (Fabric)
+- Minecraft **1.21.11** (Fabric, Loader 0.18.1 or newer, Fabric API)
 - Fabric Loader **0.16+**
 - Fabric API (required)
 - Java **21**
-- Mod Menu (optional — the panel has a built-in Settings button either way)
 
 ## Installation
 
-1. Build the mod (see below) or use `build/libs/levitunes-fabric-1.21.1-1.13.2.jar`.
+1. Build the mod (see below) or use `build/libs/levitunes-fabric-1.21.11-1.14.0.jar`.
 2. Put the jar in `.minecraft/mods` together with Fabric API.
-3. Launch Minecraft. Press **K** or click the floating headphone button to open
+3. Launch Minecraft. Press **K** to open
    the panel. Music can be added through **Settings > Import Songs**, by placing
    audio files in `levitunes/music` (or the game's `Music` folder), or from the
    Online source.
@@ -56,9 +51,9 @@ It brings the full LeviTunes feature set to Java Edition:
 
 | Action | Input |
 | --- | --- |
-| Open panel | `K`, or click the floating headphone button |
-| Close panel | `Esc`, or the `X` button |
-| Settings | Gear button in the panel header, or Mod Menu > Configure |
+| Open panel | `K` (rebind it in Controls) |
+| Close panel | `K` or `Esc`, or the `X` button |
+| Settings | Gear button in the panel header |
 | Move panel | Drag the header |
 | Song list | Scroll wheel, or drag with momentum |
 | Search | Click the search field and type; `Enter` searches, `Esc` leaves the field |

@@ -4,10 +4,10 @@ import com.levitunes.config.ConfigManager;
 import com.levitunes.library.MusicTrack;
 import com.levitunes.util.TextUtil;
 
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.texture.NativeImage;
-import net.minecraft.client.texture.NativeImageBackedTexture;
-import net.minecraft.util.Identifier;
+import net.minecraft.client.Minecraft;
+import com.mojang.blaze3d.platform.NativeImage;
+import net.minecraft.client.renderer.texture.DynamicTexture;
+import net.minecraft.resources.Identifier;
 
 import java.io.ByteArrayOutputStream;
 import java.io.InputStream;
@@ -227,13 +227,13 @@ public final class CoverService {
                     int imgW = Math.max(1, image.getWidth());
                     int imgH = Math.max(1, image.getHeight());
                     int accent = computeAccent(image);
-                    MinecraftClient mc = MinecraftClient.getInstance();
+                    Minecraft mc = Minecraft.getInstance();
                     Identifier id = null;
                     if (mc != null && mc.getTextureManager() != null) {
                         textureCounter++;
-                        String texName = "levitunes_cover_" + textureCounter;
-                        id = mc.getTextureManager().registerDynamicTexture(
-                                texName, new NativeImageBackedTexture(image));
+                        String texName = "cover_" + textureCounter;
+                        id = Identifier.fromNamespaceAndPath("levitunes", texName);
+                        mc.getTextureManager().register(id, new DynamicTexture(() -> "levitunes " + texName, image));
                     }
                     if (id != null) {
                         e.info.texture = id;
@@ -270,10 +270,10 @@ public final class CoverService {
             }
         }
         if (!toDestroy.isEmpty()) {
-            MinecraftClient mc = MinecraftClient.getInstance();
+            Minecraft mc = Minecraft.getInstance();
             if (mc != null && mc.getTextureManager() != null) {
                 for (Entry e : toDestroy) {
-                    try { mc.getTextureManager().destroyTexture(e.info.texture); } catch (Throwable ignored) { }
+                    try { mc.getTextureManager().release(e.info.texture); } catch (Throwable ignored) { }
                 }
             }
         }
@@ -288,12 +288,12 @@ public final class CoverService {
             long rs = 0, gs = 0, bs = 0, weight = 0;
             for (int y = 0; y < h; y += stepY) {
                 for (int x = 0; x < w; x += stepX) {
-                    int c = image.getColor(x, y);   // ABGR
+                    int c = image.getPixel(x, y);   // ARGB in 1.21.11
                     int a = (c >>> 24) & 0xFF;
                     if (a < 96) continue;
-                    int r = c & 0xFF;
+                    int r = (c >> 16) & 0xFF;
                     int g = (c >> 8) & 0xFF;
-                    int b = (c >> 16) & 0xFF;
+                    int b = c & 0xFF;
                     int max = Math.max(r, Math.max(g, b));
                     int min = Math.min(r, Math.min(g, b));
                     if (max < 30) continue;

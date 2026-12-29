@@ -1,7 +1,7 @@
 package com.levitunes.ui;
 
-import net.minecraft.client.font.TextRenderer;
-import net.minecraft.client.gui.DrawContext;
+import net.minecraft.client.gui.Font;
+import net.minecraft.client.gui.GuiGraphics;
 
 /**
  * Small immediate-mode drawing toolkit used by the panel, overlays and
@@ -48,7 +48,7 @@ public final class UiDraw {
     }
 
     /** Filled rounded rectangle approximated with horizontal spans. */
-    public static void roundRect(DrawContext ctx, float x, float y, float w, float h,
+    public static void roundRect(GuiGraphics ctx, float x, float y, float w, float h,
                                  float radius, int color) {
         if (w <= 0f || h <= 0f || (color >>> 24) == 0) return;
         float r = Math.max(0f, Math.min(radius, Math.min(w, h) * 0.5f));
@@ -75,13 +75,13 @@ public final class UiDraw {
         }
     }
 
-    public static void fill(DrawContext ctx, float x1, float y1, float x2, float y2, int color) {
+    public static void fill(GuiGraphics ctx, float x1, float y1, float x2, float y2, int color) {
         if (x2 <= x1 || y2 <= y1 || (color >>> 24) == 0) return;
         ctx.fill(Math.round(x1), Math.round(y1), Math.round(x2), Math.round(y2), color);
     }
 
     /** Rounded surface with an inset border: outer border rectangle + inner fill. */
-    public static void surface(DrawContext ctx, float x, float y, float w, float h,
+    public static void surface(GuiGraphics ctx, float x, float y, float w, float h,
                                float radius, float border, int fill, int borderColor) {
         if (border <= 0f || (borderColor >>> 24) == 0) {
             roundRect(ctx, x, y, w, h, radius, fill);
@@ -93,7 +93,7 @@ public final class UiDraw {
     }
 
     /** Soft two-layer raised button used for the Glass UI style. */
-    public static void raised(DrawContext ctx, float x, float y, float w, float h,
+    public static void raised(GuiGraphics ctx, float x, float y, float w, float h,
                               float radius, float s, boolean glass, int face,
                               int edgeDark, int edgeLight, int accent) {
         if (glass) {
@@ -113,19 +113,19 @@ public final class UiDraw {
         roundRect(ctx, x, y, w, h, radius, face);
     }
 
-    public static void circle(DrawContext ctx, float cx, float cy, float r, int color) {
+    public static void circle(GuiGraphics ctx, float cx, float cy, float r, int color) {
         if (r <= 0f || (color >>> 24) == 0) return;
         roundRect(ctx, cx - r, cy - r, r * 2f, r * 2f, r, color);
     }
 
-    public static void ring(DrawContext ctx, float cx, float cy, float r, float thickness, int color) {
+    public static void ring(GuiGraphics ctx, float cx, float cy, float r, float thickness, int color) {
         if (r <= 0f || thickness <= 0f || (color >>> 24) == 0) return;
         circle(ctx, cx, cy, r, color);
         // Caller draws the inner hole separately when needed; ring here just
         // draws the disc so it can be used over arbitrary backgrounds.
     }
 
-    public static void triangle(DrawContext ctx, float x1, float y1, float x2, float y2,
+    public static void triangle(GuiGraphics ctx, float x1, float y1, float x2, float y2,
                                 float x3, float y3, int color) {
         if ((color >>> 24) == 0) return;
         int minY = (int) Math.floor(Math.min(y1, Math.min(y2, y3)));
@@ -154,7 +154,7 @@ public final class UiDraw {
         return n;
     }
 
-    public static void line(DrawContext ctx, float x1, float y1, float x2, float y2,
+    public static void line(GuiGraphics ctx, float x1, float y1, float x2, float y2,
                             float thickness, int color) {
         if (thickness <= 0f || (color >>> 24) == 0) return;
         float dx = x2 - x1, dy = y2 - y1;
@@ -176,53 +176,53 @@ public final class UiDraw {
         return Math.max(0.35f, sizePx / 9.0f);
     }
 
-    public static float width(TextRenderer tr, String text, float sizePx) {
+    public static float width(Font tr, String text, float sizePx) {
         if (text == null || text.isEmpty()) return 0f;
-        return tr.getWidth(text) * scaleForSize(sizePx);
+        return tr.width(text) * scaleForSize(sizePx);
     }
 
-    public static float drawText(DrawContext ctx, TextRenderer tr, String text,
+    public static float drawText(GuiGraphics ctx, Font tr, String text,
                                  float x, float y, float sizePx, int color, boolean shadow) {
         if (text == null || text.isEmpty()) return 0f;
         float k = scaleForSize(sizePx);
-        var m = ctx.getMatrices();
-        m.push();
-        m.translate(x, y, 0f);
-        m.scale(k, k, 1f);
-        ctx.drawText(tr, text, 0, 0, color, shadow);
-        m.pop();
-        return tr.getWidth(text) * k;
+        var m = ctx.pose();
+        m.pushMatrix();
+        m.translate(x, y);
+        m.scale(k, k);
+        ctx.drawString(tr, text, 0, 0, color, shadow);
+        m.popMatrix();
+        return tr.width(text) * k;
     }
 
     /** Draws text cut to maxWidth pixels (no ellipsis), like addTextFlow. */
-    public static float drawTextFlow(DrawContext ctx, TextRenderer tr, String text,
+    public static float drawTextFlow(GuiGraphics ctx, Font tr, String text,
                                      float x, float y, float sizePx, float maxWidth,
                                      int color, boolean shadow) {
         if (text == null || text.isEmpty() || maxWidth <= 0f) return 0f;
         float k = scaleForSize(sizePx);
         int limitAt1 = Math.max(1, (int) Math.floor(maxWidth / k));
-        String cut = tr.trimToWidth(text, limitAt1);
+        String cut = tr.plainSubstrByWidth(text, limitAt1);
         if (cut.isEmpty()) return 0f;
-        var m = ctx.getMatrices();
-        m.push();
-        m.translate(x, y, 0f);
-        m.scale(k, k, 1f);
-        ctx.drawText(tr, cut, 0, 0, color, shadow);
-        m.pop();
-        return tr.getWidth(cut) * k;
+        var m = ctx.pose();
+        m.pushMatrix();
+        m.translate(x, y);
+        m.scale(k, k);
+        ctx.drawString(tr, cut, 0, 0, color, shadow);
+        m.popMatrix();
+        return tr.width(cut) * k;
     }
 
     /** Centres text at vertical centre cy. */
-    public static void drawTextCenteredY(DrawContext ctx, TextRenderer tr, String text,
+    public static void drawTextCenteredY(GuiGraphics ctx, Font tr, String text,
                                          float cx, float cy, float sizePx, int color,
                                          boolean shadow) {
         if (text == null || text.isEmpty()) return;
         float k = scaleForSize(sizePx);
-        float w = tr.getWidth(text) * k;
+        float w = tr.width(text) * k;
         drawText(ctx, tr, text, cx - w * 0.5f, cy - 4.5f * k, sizePx, color, shadow);
     }
 
-    public static void drawTextRight(DrawContext ctx, TextRenderer tr, String text,
+    public static void drawTextRight(GuiGraphics ctx, Font tr, String text,
                                      float rightX, float y, float sizePx, int color,
                                      boolean shadow) {
         if (text == null || text.isEmpty()) return;
@@ -231,32 +231,32 @@ public final class UiDraw {
     }
 
     /** Alias used by the settings screen: vertically centres text on cy. */
-    public static void drawCenteredY(DrawContext ctx, TextRenderer tr, String text,
+    public static void drawCenteredY(GuiGraphics ctx, Font tr, String text,
                                      float cx, float cy, float sizePx, int color,
                                      boolean shadow) {
         drawTextCenteredY(ctx, tr, text, cx, cy, sizePx, color, shadow);
     }
 
     /** Centres text inside a rectangle. */
-    public static void drawCenteredBox(DrawContext ctx, TextRenderer tr, float x, float y,
+    public static void drawCenteredBox(GuiGraphics ctx, Font tr, float x, float y,
                                        float w, float h, float sizePx, String text, int color) {
         if (text == null || text.isEmpty()) return;
         float k = scaleForSize(sizePx);
         int limitAt1 = Math.max(1, (int) Math.floor(Math.max(1f, w) / k));
-        String cut = tr.trimToWidth(text, limitAt1);
-        float tw = tr.getWidth(cut) * k;
+        String cut = tr.plainSubstrByWidth(text, limitAt1);
+        float tw = tr.width(cut) * k;
         drawText(ctx, tr, cut, x + (w - tw) * 0.5f, y + (h - sizePx) * 0.5f, sizePx, color, false);
     }
 
     /** Draws centred text clipped to maxWidth. */
-    public static void drawLyricLine(DrawContext ctx, TextRenderer tr, float centerX,
+    public static void drawLyricLine(GuiGraphics ctx, Font tr, float centerX,
                                      float y, float sizePx, String text, float maxWidth,
                                      int color, boolean shadow) {
         if (text == null || text.isEmpty()) return;
         float k = scaleForSize(sizePx);
         int limitAt1 = Math.max(1, (int) Math.floor(maxWidth / k));
-        String cut = tr.trimToWidth(text, limitAt1);
-        float w = tr.getWidth(cut) * k;
+        String cut = tr.plainSubstrByWidth(text, limitAt1);
+        float w = tr.width(cut) * k;
         drawText(ctx, tr, cut, centerX - Math.min(w, maxWidth) * 0.5f, y, sizePx, color, shadow);
     }
 

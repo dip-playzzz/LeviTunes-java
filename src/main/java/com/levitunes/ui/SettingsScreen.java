@@ -5,10 +5,13 @@ import com.levitunes.config.ConfigManager;
 import com.levitunes.core.LeviTunesController;
 import com.levitunes.library.MusicLibrary;
 import com.levitunes.util.TextUtil;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.gui.DrawContext;
-import net.minecraft.client.gui.screen.Screen;
-import net.minecraft.text.Text;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.input.CharacterEvent;
+import net.minecraft.client.input.KeyEvent;
+import net.minecraft.client.input.MouseButtonEvent;
+import net.minecraft.network.chat.Component;
 
 import java.awt.FileDialog;
 import java.awt.Frame;
@@ -29,21 +32,21 @@ public final class SettingsScreen extends Screen {
 
     private static final int SLIDER = 0, TOGGLE = 1, RADIO = 2, COLOR = 3, BUTTON = 4;
     private static final int[] TYPES = {
-            SLIDER, SLIDER, SLIDER, TOGGLE, RADIO, SLIDER,
-            TOGGLE, TOGGLE, RADIO, RADIO, COLOR, RADIO, BUTTON, BUTTON, TOGGLE
+            SLIDER, SLIDER, SLIDER, RADIO, SLIDER,
+            TOGGLE, RADIO, RADIO, COLOR, RADIO, BUTTON, BUTTON, TOGGLE
     };
     private static final String[] LABELS = {
-            "Volume", "UI Opacity", "UI Scale", "Auto Resolution Scale", "UI Mode",
-            "Library Limit", "Show Floating Button", "Show Lyrics On Screen",
+            "Volume", "UI Opacity", "UI Scale", "UI Mode",
+            "Library Limit", "Show Lyrics On Screen",
             "Lyrics Style", "World Lyrics Color", "World Custom Color", "UI Style",
             "Stop Playback", "Import Songs", "World Lyrics Glow"
     };
-    private static final String[][] OPTIONS = new String[15][];
+    private static final String[][] OPTIONS = new String[13][];
     static {
-        OPTIONS[4] = new String[] { "System", "Dark", "Light" };
-        OPTIONS[8] = new String[] { "Normal", "3D", "World" };
-        OPTIONS[9] = new String[] { "Mint", "Rainbow", "Custom" };
-        OPTIONS[11] = new String[] { "Classic", "Glass", "Blur" };
+        OPTIONS[3] = new String[] { "System", "Dark", "Light" };
+        OPTIONS[6] = new String[] { "Normal", "3D", "World" };
+        OPTIONS[7] = new String[] { "Mint", "Rainbow", "Custom" };
+        OPTIONS[9] = new String[] { "Classic", "Glass", "Blur" };
     }
 
     private final Screen parent;
@@ -66,19 +69,19 @@ public final class SettingsScreen extends Screen {
     private float cx, cy, cw, ch, bodyTop, bodyBottom;
 
     public SettingsScreen(Screen parent) {
-        super(Text.literal("LeviTunes Settings"));
+        super(Component.literal("LeviTunes Settings"));
         this.parent = parent;
         this.controller = LeviTunesMod.controller();
     }
 
     @Override
-    public boolean shouldPause() {
+    public boolean isPauseScreen() {
         return false;
     }
 
     @Override
-    public void close() {
-        MinecraftClient mc = MinecraftClient.getInstance();
+    public void onClose() {
+        Minecraft mc = Minecraft.getInstance();
         mc.setScreen(parent);
     }
 
@@ -87,9 +90,9 @@ public final class SettingsScreen extends Screen {
     }
 
     private void computeLayout() {
-        MinecraftClient mc = MinecraftClient.getInstance();
-        float sw = mc.getWindow().getScaledWidth();
-        float sh = mc.getWindow().getScaledHeight();
+        Minecraft mc = Minecraft.getInstance();
+        float sw = mc.getWindow().getGuiScaledWidth();
+        float sh = mc.getWindow().getGuiScaledHeight();
         // Scale the whole card down on small screens (phones use a big GUI scale).
         k = Math.max(0.40f, Math.min(1f, Math.min((sw - 12f) / 420f, (sh - 12f) / 300f)));
         float dw = sw / k, dh = sh / k;
@@ -166,10 +169,10 @@ public final class SettingsScreen extends Screen {
     private int radioValue(int row) {
         ConfigManager.Config c = cfg();
         return switch (row) {
-            case 4 -> c.uiMode;
-            case 8 -> c.lyricsStyle;
-            case 9 -> c.worldColorMode;
-            case 11 -> c.uiStyle;
+            case 3 -> c.uiMode;
+            case 6 -> c.lyricsStyle;
+            case 7 -> c.worldColorMode;
+            case 9 -> c.uiStyle;
             default -> 0;
         };
     }
@@ -177,28 +180,24 @@ public final class SettingsScreen extends Screen {
     private void setRadioValue(int row, int value) {
         if (value == radioValue(row)) return;
         switch (row) {
-            case 4 -> controller.config().setUiMode(value);
-            case 8 -> controller.config().setLyricsStyle(value);
-            case 9 -> controller.config().setWorldColorMode(value);
-            case 11 -> controller.config().setUiStyle(value);
+            case 3 -> controller.config().setUiMode(value);
+            case 6 -> controller.config().setLyricsStyle(value);
+            case 7 -> controller.config().setWorldColorMode(value);
+            case 9 -> controller.config().setUiStyle(value);
         }
     }
 
     private boolean toggleValue(int row) {
         ConfigManager.Config c = cfg();
         return switch (row) {
-            case 3 -> c.autoResolutionScale;
-            case 6 -> c.showFloatingButton;
-            case 7 -> c.showLyricsOverlay;
+            case 5 -> c.showLyricsOverlay;
             default -> c.worldGlow;
         };
     }
 
     private void setToggleValue(int row, boolean v) {
         switch (row) {
-            case 3 -> controller.config().setAutoResolutionScale(v);
-            case 6 -> controller.config().setShowFloatingButton(v);
-            case 7 -> controller.config().setShowLyricsOverlay(v);
+            case 5 -> controller.config().setShowLyricsOverlay(v);
             default -> controller.config().setWorldGlow(v);
         }
     }
@@ -210,11 +209,11 @@ public final class SettingsScreen extends Screen {
     /** Option chip bounds within a row. */
     private float[][] chipBounds(int row, float rowY) {
         String[] labels = radioLabels(row);
-        MinecraftClient mc = MinecraftClient.getInstance();
+        Minecraft mc = Minecraft.getInstance();
         float[] widths = new float[labels.length];
         float total = 0f;
         for (int i = 0; i < labels.length; i++) {
-            widths[i] = Math.max(48f, mc.textRenderer.getWidth(labels[i]) + 22f);
+            widths[i] = Math.max(48f, mc.font.width(labels[i]) + 22f);
             total += widths[i] + (i > 0 ? 5f : 0f);
         }
         float x = cx + cw - 16f - total;
@@ -248,9 +247,36 @@ public final class SettingsScreen extends Screen {
         scroll = frac * maxScroll();
     }
 
+    // ---- 1.21.11 input events: unpack and hand over to the handlers below ----------
+
     @Override
-    public boolean mouseClicked(double mx, double my, int button) {
-        if (button != 0) return super.mouseClicked(mx, my, button);
+    public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
+        return doMouseClicked(event.x(), event.y(), event.button());
+    }
+
+    @Override
+    public boolean mouseDragged(MouseButtonEvent event, double dx, double dy) {
+        return doMouseDragged(event.x(), event.y(), event.button(), dx, dy);
+    }
+
+    @Override
+    public boolean mouseReleased(MouseButtonEvent event) {
+        return doMouseReleased(event.x(), event.y(), event.button());
+    }
+
+    @Override
+    public boolean keyPressed(KeyEvent event) {
+        return doKeyPressed(event.key(), event.scancode(), event.modifiers());
+    }
+
+    @Override
+    public boolean charTyped(CharacterEvent event) {
+        return doCharTyped((char) event.codepoint(), event.modifiers());
+    }
+
+
+    private boolean doMouseClicked(double mx, double my, int button) {
+        if (button != 0) return false;
         computeLayout();
         mx /= k;
         my /= k;
@@ -269,7 +295,7 @@ public final class SettingsScreen extends Screen {
         }
         // Done button in the header.
         if (mx >= cx + cw - 84f && mx <= cx + cw - 16f && my >= cy + 14f && my <= cy + 42f) {
-            close();
+            onClose();
             return true;
         }
         if (mx < cx || mx > cx + cw || my < bodyTop || my > bodyBottom) {
@@ -324,17 +350,16 @@ public final class SettingsScreen extends Screen {
             colorFocused = true;
             colorEdit = "#";
         } else if (type == BUTTON) {
-            if (row == 12) {
+            if (row == 10) {
                 controller.stopPlayback();
                 controller.toast("Playback stopped");
-            } else if (row == 13) {
+            } else if (row == 11) {
                 importSongs();
             }
         }
     }
 
-    @Override
-    public boolean mouseDragged(double mx, double my, int button, double dx, double dy) {
+    private boolean doMouseDragged(double mx, double my, int button, double dx, double dy) {
         computeLayout();
         mx /= k;
         my /= k;
@@ -342,7 +367,7 @@ public final class SettingsScreen extends Screen {
             sbSetFromThumbTop((float) my - sbGrab);
             return true;
         }
-        if (!touching) return super.mouseDragged(mx, my, button, dx, dy);
+        if (!touching) return false;
         float moveY = (float) my - downY, moveX = (float) mx - downX;
         if (touchMode == 0 && (Math.abs(moveY) >= 10f || Math.abs(moveX) >= 10f)) {
             // Decide by the main direction, after the pointer has moved a little.
@@ -371,8 +396,7 @@ public final class SettingsScreen extends Screen {
         return true;
     }
 
-    @Override
-    public boolean mouseReleased(double mx, double my, int button) {
+    private boolean doMouseReleased(double mx, double my, int button) {
         computeLayout();
         mx /= k;
         my /= k;
@@ -380,7 +404,7 @@ public final class SettingsScreen extends Screen {
             sbDrag = false;
             return true;
         }
-        if (!touching) return super.mouseReleased(mx, my, button);
+        if (!touching) return false;
         touching = false;
         dragSlider = -1;
         if (touchMode == 0) {
@@ -402,8 +426,7 @@ public final class SettingsScreen extends Screen {
         return true;
     }
 
-    @Override
-    public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
+    private boolean doKeyPressed(int keyCode, int scanCode, int modifiers) {
         if (colorFocused) {
             if (keyCode == 259) {   // backspace
                 if (!colorEdit.isEmpty()) {
@@ -419,18 +442,17 @@ public final class SettingsScreen extends Screen {
             return true;
         }
         if (keyCode == 256) {
-            close();
+            onClose();
             return true;
         }
-        return super.keyPressed(keyCode, scanCode, modifiers);
+        return false;
     }
 
     private static boolean isHexChar(char chr) {
         return (chr >= '0' && chr <= '9') || (chr >= 'a' && chr <= 'f') || (chr >= 'A' && chr <= 'F');
     }
 
-    @Override
-    public boolean charTyped(char chr, int modifiers) {
+    private boolean doCharTyped(char chr, int modifiers) {
         if (colorFocused) {
             if (colorEdit.isEmpty()) {
                 if (chr == '#') colorEdit = "#";
@@ -441,7 +463,7 @@ public final class SettingsScreen extends Screen {
             if (colorEdit.length() == 7) controller.config().setWorldColor(colorEdit);
             return true;
         }
-        return super.charTyped(chr, modifiers);
+        return false;
     }
 
     // ---- import songs ------------------------------------------------------------
@@ -469,7 +491,7 @@ public final class SettingsScreen extends Screen {
                 LeviTunesMod.LOGGER.warn("LeviTunes: file picker failed", e);
             }
             final File[] chosen = files;
-            MinecraftClient mc = MinecraftClient.getInstance();
+            Minecraft mc = Minecraft.getInstance();
             if (mc != null) {
                 mc.execute(() -> finishImport(chosen));
             } else {
@@ -532,7 +554,7 @@ public final class SettingsScreen extends Screen {
     }
 
     @Override
-    public void render(DrawContext ctx, int mouseX, int mouseY, float delta) {
+    public void render(GuiGraphics ctx, int mouseX, int mouseY, float delta) {
         if (controller == null) {
             super.render(ctx, mouseX, mouseY, delta);
             return;
@@ -560,13 +582,13 @@ public final class SettingsScreen extends Screen {
         int selC = dark ? 0xFF272C36 : 0xFFFFFFFF;
         int edgeDark = dark ? 0x99050709 : 0x33000000;
         int edgeLight = dark ? 0x12FFFFFF : 0xAAFFFFFF;
-        var tr = this.textRenderer;
+        var tr = this.font;
 
         // Dim the world behind the settings card.
         ctx.fill(0, 0, width, height, 0x88000000);
         final float hx = mouseX / k, hy = mouseY / k;
-        ctx.getMatrices().push();
-        ctx.getMatrices().scale(k, k, 1f);
+        ctx.pose().pushMatrix();
+        ctx.pose().scale(k, k);
 
         UiDraw.roundRect(ctx, cx + 3, cy + 6, cw, ch, 20, dark ? 0x66000000 : 0x33000000);
         UiDraw.surface(ctx, cx, cy, cw, ch, 18, 1.5f, op(cardC), op(edgeLight));
@@ -631,10 +653,10 @@ public final class SettingsScreen extends Screen {
             } else if (type == BUTTON) {
                 float bw = 160, bh = 24;
                 float x = cx + cw - 16 - bw, y = rowY + (ROW_H - bh) * 0.5f;
-                boolean accentBtn = row == 13;
+                boolean accentBtn = row == 11;
                 UiDraw.raised(ctx, x, y, bw, bh, 10, 1f, false,
                         op(accentBtn ? accent : raisedC), op(edgeDark), op(edgeLight), op(accent));
-                String label = row == 12 ? "Stop Playback" : (importing ? "Importing..." : "Import Songs");
+                String label = row == 10 ? "Stop Playback" : (importing ? "Importing..." : "Import Songs");
                 UiDraw.drawCenteredY(ctx, tr, label, x + bw * 0.5f, y + bh * 0.5f, 12,
                         op(accentBtn ? onAccent : softC), false);
             }
@@ -647,6 +669,6 @@ public final class SettingsScreen extends Screen {
             UiDraw.roundRect(ctx, cx + cw - 9, sbThumbY(), 5, sbThumbH(), 2.5f,
                     op(sbDrag ? accent : mutedC));
         }
-        ctx.getMatrices().pop();
+        ctx.pose().popMatrix();
     }
 }

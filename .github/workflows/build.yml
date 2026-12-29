@@ -31,7 +31,7 @@ jobs:
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
-          gradle-version: '8.10.2'
+          gradle-version: '9.9.4'
 
       - name: Configure valid temporary directory
         shell: bash
@@ -47,7 +47,7 @@ jobs:
         run: |
           set -e
           ls -l build/libs
-          JAR=$(ls build/libs/levitunes-fabric-1.21.1-*.jar | grep -v -e '-sources' -e '-dev' | head -n 1)
+          JAR=$(ls build/libs/levitunes-fabric-1.21.11-*.jar | grep -v -e '-sources' -e '-dev' | head -n 1)
           echo "jar: $JAR"
           LIST=$(unzip -l "$JAR")
           echo "$LIST" | grep -q 'fabric.mod.json'
@@ -63,5 +63,5 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: LeviTunes-Java
-          path: build/libs/levitunes-fabric-1.21.1-*.jar
+          path: build/libs/levitunes-fabric-1.21.11-*.jar
           if-no-files-found: error
