@@ -49,6 +49,9 @@ public final class SettingsScreen extends Screen {
     private final Screen parent;
     private final LeviTunesController controller;
     private float scroll;
+    private float k = 1f;          // card scale (the card is laid out in "design" units)
+    private boolean sbDrag;
+    private float sbGrab;
     // touch scrolling: 0 = pending tap, 1 = scrolling, 2 = dragging a slider
     private boolean touching;
     private int touchMode;
@@ -87,10 +90,13 @@ public final class SettingsScreen extends Screen {
         MinecraftClient mc = MinecraftClient.getInstance();
         float sw = mc.getWindow().getScaledWidth();
         float sh = mc.getWindow().getScaledHeight();
-        cw = Math.max(120f, Math.min(520f, sw - 16f));
-        ch = Math.max(120f, Math.min(470f, sh - 16f));
-        cx = (sw - cw) * 0.5f;
-        cy = (sh - ch) * 0.5f;
+        // Scale the whole card down on small screens (phones use a big GUI scale).
+        k = Math.max(0.40f, Math.min(1f, Math.min((sw - 12f) / 420f, (sh - 12f) / 300f)));
+        float dw = sw / k, dh = sh / k;
+        cw = Math.max(200f, Math.min(520f, dw - 16f));
+        ch = Math.max(160f, Math.min(470f, dh - 16f));
+        cx = (dw - cw) * 0.5f;
+        cy = (dh - ch) * 0.5f;
         bodyTop = cy + 56f;
         bodyBottom = cy + ch - 10f;
     }
@@ -223,11 +229,44 @@ public final class SettingsScreen extends Screen {
 
     // ---- input -----------------------------------------------------------------
 
+    private float sbThumbH() {
+        float visible = bodyBottom - bodyTop;
+        float content = TYPES.length * ROW_H + 8f;
+        return Math.max(28f, visible * visible / content);
+    }
+
+    private float sbThumbY() {
+        float visible = bodyBottom - bodyTop;
+        float ms = maxScroll();
+        return bodyTop + (visible - sbThumbH()) * (ms > 0f ? scroll / ms : 0f);
+    }
+
+    private void sbSetFromThumbTop(float thumbTop) {
+        float room = (bodyBottom - bodyTop) - sbThumbH();
+        if (room <= 0f) return;
+        float frac = Math.max(0f, Math.min(1f, (thumbTop - bodyTop) / room));
+        scroll = frac * maxScroll();
+    }
+
     @Override
     public boolean mouseClicked(double mx, double my, int button) {
         if (button != 0) return super.mouseClicked(mx, my, button);
         computeLayout();
+        mx /= k;
+        my /= k;
         flingVel = 0f;
+        // Scrollbar on the right edge of the body (wide, easy to grab).
+        if (maxScroll() > 0.5f && mx >= cx + cw - 16f && mx <= cx + cw && my >= bodyTop && my <= bodyBottom) {
+            float ty = sbThumbY(), th = sbThumbH();
+            if (my >= ty && my <= ty + th) {
+                sbDrag = true;
+                sbGrab = (float) my - ty;
+            } else {
+                float page = (bodyBottom - bodyTop) * 0.9f;
+                scroll = Math.max(0f, Math.min(maxScroll(), scroll + (my < ty ? -page : page)));
+            }
+            return true;
+        }
         // Done button in the header.
         if (mx >= cx + cw - 84f && mx <= cx + cw - 16f && my >= cy + 14f && my <= cy + 42f) {
             close();
@@ -296,16 +335,24 @@ public final class SettingsScreen extends Screen {
 
     @Override
     public boolean mouseDragged(double mx, double my, int button, double dx, double dy) {
+        computeLayout();
+        mx /= k;
+        my /= k;
+        if (sbDrag) {
+            sbSetFromThumbTop((float) my - sbGrab);
+            return true;
+        }
         if (!touching) return super.mouseDragged(mx, my, button, dx, dy);
         float moveY = (float) my - downY, moveX = (float) mx - downX;
-        if (touchMode == 0) {
+        if (touchMode == 0 && (Math.abs(moveY) >= 10f || Math.abs(moveX) >= 10f)) {
+            // Decide by the main direction, after the pointer has moved a little.
             int row = rowAt(downY);
             boolean onSlider = row >= 0 && TYPES[row] == SLIDER && downX >= sliderTrack()[0] - 14f;
-            if (Math.abs(moveY) > 8f && Math.abs(moveY) >= Math.abs(moveX)) {
-                touchMode = 1;
-            } else if (onSlider && Math.abs(moveX) > 4f) {
+            if (onSlider && Math.abs(moveX) > Math.abs(moveY)) {
                 touchMode = 2;
                 dragSlider = row;
+            } else {
+                touchMode = 1;
             }
         }
         if (touchMode == 2) {
@@ -326,6 +373,13 @@ public final class SettingsScreen extends Screen {
 
     @Override
     public boolean mouseReleased(double mx, double my, int button) {
+        computeLayout();
+        mx /= k;
+        my /= k;
+        if (sbDrag) {
+            sbDrag = false;
+            return true;
+        }
         if (!touching) return super.mouseReleased(mx, my, button);
         touching = false;
         dragSlider = -1;
@@ -510,6 +564,9 @@ public final class SettingsScreen extends Screen {
 
         // Dim the world behind the settings card.
         ctx.fill(0, 0, width, height, 0x88000000);
+        final float hx = mouseX / k, hy = mouseY / k;
+        ctx.getMatrices().push();
+        ctx.getMatrices().scale(k, k, 1f);
 
         UiDraw.roundRect(ctx, cx + 3, cy + 6, cw, ch, 20, dark ? 0x66000000 : 0x33000000);
         UiDraw.surface(ctx, cx, cy, cw, ch, 18, 1.5f, op(cardC), op(edgeLight));
@@ -522,16 +579,17 @@ public final class SettingsScreen extends Screen {
         UiDraw.drawCenteredY(ctx, tr, "Done", cx + cw - 50, cy + 28, 14, op(onAccent), false);
 
         // Body rows (scrollable, clipped).
-        ctx.enableScissor((int) Math.floor(cx + 4), (int) Math.floor(bodyTop),
-                (int) Math.ceil(cx + cw - 4), (int) Math.floor(bodyBottom));
+        ctx.enableScissor((int) Math.floor((cx + 4) * k), (int) Math.floor(bodyTop * k),
+                (int) Math.ceil((cx + cw - 4) * k), (int) Math.floor(bodyBottom * k));
         float[] track = sliderTrack();
         for (int row = 0; row < TYPES.length; row++) {
             float rowY = bodyTop + row * ROW_H - scroll;
             if (rowY + ROW_H < bodyTop - 1 || rowY > bodyBottom + 1) continue;
-            boolean hover = mouseX >= cx + 8 && mouseX <= cx + cw - 8 && mouseY >= rowY && mouseY <= rowY + ROW_H
-                    && mouseY >= bodyTop && mouseY <= bodyBottom;
+            boolean hover = hx >= cx + 8 && hx <= cx + cw - 8 && hy >= rowY && hy <= rowY + ROW_H
+                    && hy >= bodyTop && hy <= bodyBottom;
             if (hover) UiDraw.roundRect(ctx, cx + 8, rowY, cw - 16, ROW_H, 9, op(selC));
-            UiDraw.drawCenteredY(ctx, tr, LABELS[row], cx + 20, rowY + ROW_H * 0.5f, 14, op(textC), false);
+            UiDraw.drawText(ctx, tr, LABELS[row], cx + 20,
+                    rowY + ROW_H * 0.5f - 4.5f * UiDraw.scaleForSize(14), 14, op(textC), false);
             int type = TYPES[row];
             if (type == SLIDER) {
                 int min = sliderMin(row), max = sliderMax(row), val = sliderValue(row);
@@ -583,13 +641,12 @@ public final class SettingsScreen extends Screen {
         }
         ctx.disableScissor();
 
-        // Scrollbar.
+        // Scrollbar (drag the thumb, or tap above/below it to page).
         if (maxScroll() > 0.5f) {
-            float visible = bodyBottom - bodyTop;
-            float content = TYPES.length * ROW_H + 8f;
-            float thumbH = Math.max(24f, visible * visible / content);
-            float thumbY = bodyTop + (visible - thumbH) * (scroll / maxScroll());
-            UiDraw.roundRect(ctx, cx + cw - 7, thumbY, 3, thumbH, 1.5f, op(mutedC));
+            UiDraw.roundRect(ctx, cx + cw - 9, bodyTop, 5, bodyBottom - bodyTop, 2.5f, op(insetC));
+            UiDraw.roundRect(ctx, cx + cw - 9, sbThumbY(), 5, sbThumbH(), 2.5f,
+                    op(sbDrag ? accent : mutedC));
         }
+        ctx.getMatrices().pop();
     }
 }

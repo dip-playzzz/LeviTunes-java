@@ -65,6 +65,8 @@ public final class MusicPanelScreen extends Screen {
     private boolean dragging;
     private float dragOffX, dragOffY;
     private boolean scrollTouching, scrolling;
+    private boolean sbDrag;          // dragging the list scrollbar
+    private float sbGrab;
     private boolean fabTouching;
     private float touchStartY, lastTouchY, scrollStartPx, scrollVel;
     private long lastTouchMs;
@@ -147,7 +149,7 @@ public final class MusicPanelScreen extends Screen {
         // setting scales that. The panel never exceeds the screen.
         float fit = Math.min((screenW - 8f) / baseW, (screenH - 8f) / baseH);
         fit = TextUtilClamp.clamp(fit, 0.20f, 1.50f);
-        float comfortable = Math.min(1.0f, fit * 0.92f);
+        float comfortable = Math.min(1.0f, fit * 0.97f);
         float s = Math.min(comfortable * manual, fit);
         s = TextUtilClamp.clamp(s, 0.20f, 1.50f);
         float w = baseW * s, h = baseH * s;
@@ -176,6 +178,16 @@ public final class MusicPanelScreen extends Screen {
 
     private float maxScroll() {
         return Math.max(0f, rowCount() * ROW_PITCH - LIST_H);
+    }
+
+    private float scrollThumbH() {
+        float content = Math.max(1f, rowCount() * ROW_PITCH);
+        return Math.min(LIST_H, Math.max(28f, LIST_H * LIST_H / content));
+    }
+
+    private float scrollThumbY() {
+        float ms = maxScroll();
+        return (LIST_H - scrollThumbH()) * (ms > 0f ? scrollPx / ms : 0f);
     }
 
     private void syncPageFromScroll() {
@@ -278,6 +290,25 @@ public final class MusicPanelScreen extends Screen {
         float px = l[0], py = l[1], pw = l[2], ph = l[3], s = l[4];
         if (!insidePanel(mx, my, l)) return false;
         flingVel = 0f;
+        // Scrollbar on the right edge of the song list: drag the thumb, or tap above/below to page.
+        if (!controller.showLyrics && !controller.menuOpen && maxScroll() > 0.5f) {
+            float listTop = py + LIST_Y * s;
+            if (hit(mx, my, px + (LIST_X + LIST_W - 12f) * s, listTop, 14f * s, LIST_H * s)) {
+                float thumbH = scrollThumbH(), thumbY = scrollThumbY();
+                float rel = (float) ((my - listTop) / s);
+                if (rel >= thumbY && rel <= thumbY + thumbH) {
+                    sbDrag = true;
+                    sbGrab = rel - thumbY;
+                } else {
+                    scrollPx = TextUtilClamp.clamp(scrollPx + (rel < thumbY ? -LIST_H : LIST_H) * 0.9f,
+                            0f, maxScroll());
+                    syncPageFromScroll();
+                    saveState();
+                }
+                pressedControl = 0;
+                return true;
+            }
+        }
         pressedControl = classify(mx, my, px, py, pw, ph, s);
         if ((pressedControl >= C_ROW_BASE && pressedControl < C_MENU_DISMISS)
                 || pressedControl == C_LIST_AREA) {
@@ -317,6 +348,12 @@ public final class MusicPanelScreen extends Screen {
         }
         float[] l = layout();
         float px = l[0], py = l[1], s = l[4];
+        if (sbDrag) {
+            float room = LIST_H - scrollThumbH();
+            float rel = (float) ((my - (py + LIST_Y * s)) / s) - sbGrab;
+            if (room > 0f) scrollPx = TextUtilClamp.clamp(rel / room * maxScroll(), 0f, maxScroll());
+            return true;
+        }
         if (dragging) {
             MinecraftClient mc = MinecraftClient.getInstance();
             panelX = (float) mx - dragOffX;
@@ -370,6 +407,12 @@ public final class MusicPanelScreen extends Screen {
         }
         float[] l = layout();
         float px = l[0], py = l[1], pw = l[2], ph = l[3], s = l[4];
+        if (sbDrag) {
+            sbDrag = false;
+            syncPageFromScroll();
+            saveState();
+            return true;
+        }
         if (dragging) {
             dragging = false;
             saveState();
@@ -839,9 +882,10 @@ public final class MusicPanelScreen extends Screen {
 
         AudioEngine.Snapshot snap = controller.engine().snapshot();
         playing = snap.playing;
-        float titleFont = Math.max(14f, 22f * s);
-        float bodyFont = Math.max(10f, 14f * s);
-        float smallFont = Math.max(9f, 11f * s);
+        // Text scales with the panel (no big minimum, or it overlaps on small screens).
+        float titleFont = Math.max(8f, 22f * s);
+        float bodyFont = Math.max(6f, 14f * s);
+        float smallFont = Math.max(5f, 11f * s);
         boolean onlineNow = snap.hasMedia && snap.path.startsWith("yt:");
         boolean onlineLoading = controller.onlineState == LeviTunesController.STATE_BUSY || controller.listBusy;
         float bw = pw / s;
@@ -1009,11 +1053,10 @@ public final class MusicPanelScreen extends Screen {
             textCenteredBox(ctx, listX, listY + 62f * s, listW, 30f * s, bodyFont + 2f * s, headline, softC);
             textCenteredBox(ctx, listX, listY + 96f * s, listW, 24f * s, smallFont, detail, mutedC);
         } else if (!controller.showLyrics && maxScroll() > 0.5f) {
-            float content = rows * ROW_PITCH;
-            float thumbH = Math.min(LIST_H, Math.max(28f, LIST_H * LIST_H / content));
-            float thumbY = (LIST_H - thumbH) * (scrollPx / maxScroll());
-            rrect(ctx, listX + listW - 6f * s, listY + thumbY * s, 3f * s, thumbH * s, 1.5f * s,
-                    (scrolling || flingVel != 0f) ? accent : dimC);
+            float thumbH = scrollThumbH();
+            float thumbY = scrollThumbY();
+            rrect(ctx, listX + listW - 7f * s, listY + thumbY * s, 4f * s, thumbH * s, 2f * s,
+                    (sbDrag || scrolling || flingVel != 0f) ? accent : dimC);
         }
 
         // --- player strip ----------------------------------------------------------

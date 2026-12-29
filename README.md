@@ -45,7 +45,7 @@ It brings the full LeviTunes feature set to Java Edition:
 
 ## Installation
 
-1. Build the mod (see below) or use `build/libs/levitunes-fabric-1.21.1-1.13.0.jar`.
+1. Build the mod (see below) or use `build/libs/levitunes-fabric-1.21.1-1.13.2.jar`.
 2. Put the jar in `.minecraft/mods` together with Fabric API.
 3. Launch Minecraft. Press **K** or click the floating headphone button to open
    the panel. Music can be added through **Settings > Import Songs**, by placing

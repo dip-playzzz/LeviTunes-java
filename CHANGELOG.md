@@ -2,6 +2,17 @@
 
 Versions follow the Bedrock mod: a hotfix adds 1 to the last number.
 
+## 1.13.2
+- **Draggable scrollbars.** Settings and the song list now have a scrollbar on the right edge
+  that you can drag (or tap above/below the thumb to page).
+- **Settings:** labels are no longer cut off on the left; the card scales with the screen so
+  more rows fit on a phone. A drag on a slider row only grabs the slider when you move sideways
+  first, otherwise it scrolls.
+
+## 1.13.1
+- Text no longer overlaps on small screens: text sizes now follow the panel size (before they
+  had a large minimum). The panel uses a little more of the screen.
+
 ## 1.13.0
 - **New panel layout (Large only).** Song list on the left, a "now playing" card with a big
   cover and the next queued songs on the right, player strip along the bottom. Before, the
