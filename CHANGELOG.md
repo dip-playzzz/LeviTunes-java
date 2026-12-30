@@ -2,6 +2,9 @@
 
 Versions follow the Bedrock mod: a hotfix adds 1 to the last number.
 
+## 1.14.3
+- Import Songs and the Font button now read the phone folder Download/LeviTunes (the old file picker does not exist on Android).
+
 ## 1.14.2
 - New "Font" option in Settings: copy .ttf or .otf files into levitunes/fonts and press the button to cycle through them (the first font build is untested).
 

@@ -13,9 +13,6 @@ import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
 
-import java.awt.FileDialog;
-import java.awt.Frame;
-import java.awt.GraphicsEnvironment;
 import java.io.File;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -477,12 +474,28 @@ public final class SettingsScreen extends Screen {
         return dot > 0 ? n.substring(0, dot) : n;
     }
 
+    private static void copyFontsFromInbox(Path dir) {
+        try {
+            Files.createDirectories(dir);
+            for (File f : inboxFiles()) {
+                String n = f.getName().toLowerCase(Locale.ROOT);
+                if (!f.isFile() || !(n.endsWith(".ttf") || n.endsWith(".otf"))) continue;
+                Path t = dir.resolve(f.getName());
+                if (Files.exists(t) && Files.size(t) == f.length()) continue;
+                Files.copy(f.toPath(), t, StandardCopyOption.REPLACE_EXISTING);
+            }
+        } catch (Throwable e) {
+            LeviTunesMod.LOGGER.warn("LeviTunes: font copy failed", e);
+        }
+    }
+
     /** Default -> each font in levitunes/fonts -> Default. */
     private void cycleFont() {
         java.nio.file.Path dir = controller.config().fontsDir();
+        copyFontsFromInbox(dir);
         java.util.List<String> names = CustomFont.list(dir);
         if (names.isEmpty()) {
-            controller.toast("Put .ttf or .otf files in levitunes/fonts");
+            controller.toast("Copy .ttf or .otf files into Download/LeviTunes, then press again");
             return;
         }
         String cur = cfg().fontName == null ? "" : cfg().fontName;
@@ -498,36 +511,32 @@ public final class SettingsScreen extends Screen {
 
     // ---- import songs ------------------------------------------------------------
 
+    /** Phone folder the user drops songs (and fonts) into; there is no file picker on Android. */
+    static final Path INBOX = Path.of("/storage/emulated/0/Download/LeviTunes");
+
+    private static File[] inboxFiles() {
+        try {
+            Files.createDirectories(INBOX);
+        } catch (Throwable ignored) { }
+        File[] list = INBOX.toFile().listFiles();
+        return list == null ? new File[0] : list;
+    }
+
     private void importSongs() {
         if (importing) {
             controller.toast("Import is already running");
             return;
         }
         importing = true;
-        controller.toast("Choose audio files to import");
         Thread t = new Thread(() -> {
-            File[] files = null;
-            try {
-                if (!GraphicsEnvironment.isHeadless()) {
-                    Frame owner = new Frame();
-                    owner.setVisible(false);
-                    FileDialog fd = new FileDialog(owner, "Import songs into LeviTunes", FileDialog.LOAD);
-                    fd.setMultipleMode(true);
-                    fd.setVisible(true);
-                    files = fd.getFiles();
-                    owner.dispose();
-                }
-            } catch (Throwable e) {
-                LeviTunesMod.LOGGER.warn("LeviTunes: file picker failed", e);
-            }
-            final File[] chosen = files;
+            File[] files = inboxFiles();
             Minecraft mc = Minecraft.getInstance();
             if (mc != null) {
-                mc.execute(() -> finishImport(chosen));
+                mc.execute(() -> finishImport(files));
             } else {
                 importing = false;
             }
-        }, "LeviTunes-import-picker");
+        }, "LeviTunes-import");
         t.setDaemon(true);
         t.start();
     }
@@ -551,9 +560,8 @@ public final class SettingsScreen extends Screen {
 
     private void finishImport(File[] files) {
         importing = false;
-        if (files == null || files.length == 0) return;
         Path dir = controller.config().importDir();
-        int copied = 0;
+        int copied = 0, audio = 0;
         try {
             Files.createDirectories(dir);
         } catch (Throwable ignored) { }
@@ -561,7 +569,10 @@ public final class SettingsScreen extends Screen {
             if (f == null || !f.isFile()) continue;
             String name = f.getName();
             if (!MusicLibrary.isAudioPath(name)) continue;
+            audio++;
             try {
+                Path same = dir.resolve(name);
+                if (Files.exists(same) && Files.size(same) == f.length()) continue;   // already imported
                 Path target = uniqueTarget(dir, name);
                 Files.copy(f.toPath(), target, StandardCopyOption.REPLACE_EXISTING);
                 copied++;
@@ -572,8 +583,10 @@ public final class SettingsScreen extends Screen {
         if (copied > 0) {
             controller.toast("Imported " + copied + " song" + (copied == 1 ? "" : "s"));
             controller.rescan();
+        } else if (audio > 0) {
+            controller.toast("Songs in Download/LeviTunes are already imported");
         } else {
-            controller.toast("No audio files imported");
+            controller.toast("Copy songs into Download/LeviTunes, then press again");
         }
     }
 
