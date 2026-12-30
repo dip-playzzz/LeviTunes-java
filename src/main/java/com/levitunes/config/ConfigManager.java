@@ -55,6 +55,7 @@ public final class ConfigManager {
         public boolean showLyricsOverlay = false;
         public int lyricsStyle = 0;     // 0 normal, 1 3D drum, 2 World
         public int uiStyle = 0;         // 0 Classic, 1 Glass, 2 Blur
+        public String fontName = "";   // file name inside levitunes/fonts, empty = default
         public int worldColorMode = 0;  // 0 mint, 1 rainbow, 2 custom
         public int worldColorRgb = 0x52E3A4;
         public int uiLyricsX = 0;
@@ -88,6 +89,7 @@ public final class ConfigManager {
     public Path configPath() { return configPath; }
     public Path importDir() { return importDir; }
     public Path downloadsDir() { return downloadsDir; }
+    public Path fontsDir() { return modRoot.resolve("fonts"); }
     public Path thumbsDir() { return thumbsDir; }
     public Path cacheDir() { return cacheDir; }
     public Path playlistsPath() { return modRoot.resolve("playlists.tsv"); }
@@ -98,6 +100,7 @@ public final class ConfigManager {
         try {
             Files.createDirectories(configDir);
             Files.createDirectories(importDir);
+            Files.createDirectories(fontsDir());
             Files.createDirectories(downloadsDir);
             Files.createDirectories(thumbsDir);
             Files.createDirectories(cacheDir.resolve("streams"));
@@ -137,6 +140,7 @@ public final class ConfigManager {
         cfg.showLyricsOverlay = false;
         cfg.lyricsStyle = 0;
         cfg.uiStyle = 0;
+        cfg.fontName = "";
         cfg.worldColorMode = 0;
         cfg.worldColorRgb = 0x52E3A4;
         cfg.uiLyricsX = 0;
@@ -212,6 +216,7 @@ public final class ConfigManager {
             int style = getInt(root, "ui_style", 0);
             if (style == 3) style = 2;      // the old "Dex" option is now Blur
             cfg.uiStyle = clampInt(style, 0, 2);
+            cfg.fontName = str(root, "font_name", "");
             cfg.worldColorMode = clampInt(getInt(root, "world_color_mode", 0), 0, 2);
             Integer rgb = parseHexColor(str(root, "world_color", "#52E3A4"));
             if (rgb != null) cfg.worldColorRgb = rgb;
@@ -306,6 +311,7 @@ public final class ConfigManager {
         sb.append("  \"show_lyrics_overlay\": ").append(cfg.showLyricsOverlay).append(",\n");
         sb.append("  \"lyrics_style\": ").append(cfg.lyricsStyle).append(",\n");
         sb.append("  \"ui_style\": ").append(cfg.uiStyle).append(",\n");
+        sb.append("  \"font_name\": \"").append(escape(cfg.fontName)).append("\",\n");
         sb.append("  \"world_color_mode\": ").append(cfg.worldColorMode).append(",\n");
         sb.append("  \"world_color\": \"#").append(String.format("%06X", cfg.worldColorRgb & 0xFFFFFF)).append("\",\n");
         sb.append("  \"ui_lyrics_x\": ").append(cfg.uiLyricsX).append(",\n");
@@ -429,6 +435,11 @@ public final class ConfigManager {
 
     public synchronized void setAutoRadio(boolean enabled) {
         cfg.autoRadio = enabled;
+        writeConfig();
+    }
+
+    public synchronized void setFontName(String name) {
+        cfg.fontName = name == null ? "" : name;
         writeConfig();
     }
 

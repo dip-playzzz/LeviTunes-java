@@ -178,12 +178,14 @@ public final class UiDraw {
 
     public static float width(Font tr, String text, float sizePx) {
         if (text == null || text.isEmpty()) return 0f;
+        if (CustomFont.active()) return CustomFont.width(text, sizePx);
         return tr.width(text) * scaleForSize(sizePx);
     }
 
     public static float drawText(GuiGraphics ctx, Font tr, String text,
                                  float x, float y, float sizePx, int color, boolean shadow) {
         if (text == null || text.isEmpty()) return 0f;
+        if (CustomFont.active()) return CustomFont.draw(ctx, text, x, y, sizePx, color);
         float k = scaleForSize(sizePx);
         var m = ctx.pose();
         m.pushMatrix();
@@ -199,6 +201,10 @@ public final class UiDraw {
                                      float x, float y, float sizePx, float maxWidth,
                                      int color, boolean shadow) {
         if (text == null || text.isEmpty() || maxWidth <= 0f) return 0f;
+        if (CustomFont.active()) {
+            String c = CustomFont.fit(text, sizePx, maxWidth);
+            return c.isEmpty() ? 0f : CustomFont.draw(ctx, c, x, y, sizePx, color);
+        }
         float k = scaleForSize(sizePx);
         int limitAt1 = Math.max(1, (int) Math.floor(maxWidth / k));
         String cut = tr.plainSubstrByWidth(text, limitAt1);
@@ -212,13 +218,20 @@ public final class UiDraw {
         return tr.width(cut) * k;
     }
 
+    /** Longest start of text that fits maxWidth (works with either font). */
+    public static String fitText(Font tr, String text, float sizePx, float maxWidth) {
+        if (CustomFont.active()) return CustomFont.fit(text, sizePx, maxWidth);
+        int limitAt1 = Math.max(1, (int) Math.floor(maxWidth / scaleForSize(sizePx)));
+        return tr.plainSubstrByWidth(text, limitAt1);
+    }
+
     /** Centres text at vertical centre cy. */
     public static void drawTextCenteredY(GuiGraphics ctx, Font tr, String text,
                                          float cx, float cy, float sizePx, int color,
                                          boolean shadow) {
         if (text == null || text.isEmpty()) return;
         float k = scaleForSize(sizePx);
-        float w = tr.width(text) * k;
+        float w = width(tr, text, sizePx);
         drawText(ctx, tr, text, cx - w * 0.5f, cy - 4.5f * k, sizePx, color, shadow);
     }
 
@@ -242,9 +255,8 @@ public final class UiDraw {
                                        float w, float h, float sizePx, String text, int color) {
         if (text == null || text.isEmpty()) return;
         float k = scaleForSize(sizePx);
-        int limitAt1 = Math.max(1, (int) Math.floor(Math.max(1f, w) / k));
-        String cut = tr.plainSubstrByWidth(text, limitAt1);
-        float tw = tr.width(cut) * k;
+        String cut = fitText(tr, text, sizePx, Math.max(1f, w));
+        float tw = width(tr, cut, sizePx);
         drawText(ctx, tr, cut, x + (w - tw) * 0.5f, y + (h - sizePx) * 0.5f, sizePx, color, false);
     }
 
@@ -253,10 +265,8 @@ public final class UiDraw {
                                      float y, float sizePx, String text, float maxWidth,
                                      int color, boolean shadow) {
         if (text == null || text.isEmpty()) return;
-        float k = scaleForSize(sizePx);
-        int limitAt1 = Math.max(1, (int) Math.floor(maxWidth / k));
-        String cut = tr.plainSubstrByWidth(text, limitAt1);
-        float w = tr.width(cut) * k;
+        String cut = fitText(tr, text, sizePx, maxWidth);
+        float w = width(tr, cut, sizePx);
         drawText(ctx, tr, cut, centerX - Math.min(w, maxWidth) * 0.5f, y, sizePx, color, shadow);
     }
 

@@ -33,15 +33,15 @@ public final class SettingsScreen extends Screen {
     private static final int SLIDER = 0, TOGGLE = 1, RADIO = 2, COLOR = 3, BUTTON = 4;
     private static final int[] TYPES = {
             SLIDER, SLIDER, SLIDER, RADIO, SLIDER,
-            TOGGLE, RADIO, RADIO, COLOR, RADIO, BUTTON, BUTTON, TOGGLE
+            TOGGLE, RADIO, RADIO, COLOR, RADIO, BUTTON, BUTTON, TOGGLE, BUTTON
     };
     private static final String[] LABELS = {
             "Volume", "UI Opacity", "UI Scale", "UI Mode",
             "Library Limit", "Show Lyrics On Screen",
             "Lyrics Style", "World Lyrics Color", "World Custom Color", "UI Style",
-            "Stop Playback", "Import Songs", "World Lyrics Glow"
+            "Stop Playback", "Import Songs", "World Lyrics Glow", "Font"
     };
-    private static final String[][] OPTIONS = new String[13][];
+    private static final String[][] OPTIONS = new String[14][];
     static {
         OPTIONS[3] = new String[] { "System", "Dark", "Light" };
         OPTIONS[6] = new String[] { "Normal", "3D", "World" };
@@ -213,7 +213,7 @@ public final class SettingsScreen extends Screen {
         float[] widths = new float[labels.length];
         float total = 0f;
         for (int i = 0; i < labels.length; i++) {
-            widths[i] = Math.max(48f, mc.font.width(labels[i]) + 22f);
+            widths[i] = Math.max(48f, UiDraw.width(mc.font, labels[i], 9f) + 22f);
             total += widths[i] + (i > 0 ? 5f : 0f);
         }
         float x = cx + cw - 16f - total;
@@ -355,6 +355,8 @@ public final class SettingsScreen extends Screen {
                 controller.toast("Playback stopped");
             } else if (row == 11) {
                 importSongs();
+            } else if (row == 13) {
+                cycleFont();
             }
         }
     }
@@ -464,6 +466,34 @@ public final class SettingsScreen extends Screen {
             return true;
         }
         return false;
+    }
+
+    // ---- font ----------------------------------------------------------------
+
+    private String fontButtonLabel() {
+        String n = cfg().fontName;
+        if (n == null || n.isEmpty()) return "Default";
+        int dot = n.lastIndexOf('.');
+        return dot > 0 ? n.substring(0, dot) : n;
+    }
+
+    /** Default -> each font in levitunes/fonts -> Default. */
+    private void cycleFont() {
+        java.nio.file.Path dir = controller.config().fontsDir();
+        java.util.List<String> names = CustomFont.list(dir);
+        if (names.isEmpty()) {
+            controller.toast("Put .ttf or .otf files in levitunes/fonts");
+            return;
+        }
+        String cur = cfg().fontName == null ? "" : cfg().fontName;
+        int idx = names.indexOf(cur);          // -1 = default
+        String next = idx + 1 >= names.size() ? "" : names.get(idx + 1);
+        if (!CustomFont.select(dir, next)) {
+            controller.toast("Could not load that font");
+            next = "";
+            CustomFont.select(dir, "");
+        }
+        controller.config().setFontName(next);
     }
 
     // ---- import songs ------------------------------------------------------------
@@ -601,8 +631,10 @@ public final class SettingsScreen extends Screen {
         UiDraw.drawCenteredY(ctx, tr, "Done", cx + cw - 50, cy + 28, 14, op(onAccent), false);
 
         // Body rows (scrollable, clipped).
-        ctx.enableScissor((int) Math.floor((cx + 4) * k), (int) Math.floor(bodyTop * k),
-                (int) Math.ceil((cx + cw - 4) * k), (int) Math.floor(bodyBottom * k));
+        // 1.21.11: the scissor rectangle is transformed by the current matrix,
+        // so it is given in the same scaled units as the drawing.
+        ctx.enableScissor((int) Math.floor(cx + 4), (int) Math.floor(bodyTop),
+                (int) Math.ceil(cx + cw - 4), (int) Math.ceil(bodyBottom));
         float[] track = sliderTrack();
         for (int row = 0; row < TYPES.length; row++) {
             float rowY = bodyTop + row * ROW_H - scroll;
@@ -654,9 +686,11 @@ public final class SettingsScreen extends Screen {
                 float bw = 160, bh = 24;
                 float x = cx + cw - 16 - bw, y = rowY + (ROW_H - bh) * 0.5f;
                 boolean accentBtn = row == 11;
+                String fontLabel = row == 13 ? fontButtonLabel() : "";
                 UiDraw.raised(ctx, x, y, bw, bh, 10, 1f, false,
                         op(accentBtn ? accent : raisedC), op(edgeDark), op(edgeLight), op(accent));
-                String label = row == 10 ? "Stop Playback" : (importing ? "Importing..." : "Import Songs");
+                String label = row == 13 ? fontLabel
+                        : row == 10 ? "Stop Playback" : (importing ? "Importing..." : "Import Songs");
                 UiDraw.drawCenteredY(ctx, tr, label, x + bw * 0.5f, y + bh * 0.5f, 12,
                         op(accentBtn ? onAccent : softC), false);
             }

@@ -40,7 +40,7 @@ It brings the full LeviTunes feature set to Java Edition:
 
 ## Installation
 
-1. Build the mod (see below) or use `build/libs/levitunes-fabric-1.21.11-1.14.0.jar`.
+1. Build the mod (see below) or use `build/libs/levitunes-fabric-1.21.11-1.14.2.jar`.
 2. Put the jar in `.minecraft/mods` together with Fabric API.
 3. Launch Minecraft. Press **K** to open
    the panel. Music can be added through **Settings > Import Songs**, by placing
@@ -119,3 +119,6 @@ Credits are kept from the original project (`NOTICE.md`):
 Bundled libraries (shipped via Fabric jar-in-jar) keep their own licenses:
 jaudiotagger, JLayer, jflac, jcodec, Concentus, NewPipeExtractor (GPLv3), nanojson,
 jsoup, protobuf-javalite, Mozilla Rhino, jsr305. See `NOTICE.md`.
+
+## Custom font
+Copy `.ttf` or `.otf` files into `levitunes/fonts/` (inside your game folder), open Settings and press **Font** to switch between them. Pick a font that has the letters of your language.

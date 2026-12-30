@@ -33,7 +33,7 @@ import java.nio.file.Path;
  */
 public final class LeviTunesMod implements ClientModInitializer {
     public static final String MOD_ID = "levitunes";
-    public static final String VERSION = "1.14.0";
+    public static final String VERSION = "1.14.2";
     public static final Logger LOGGER = LoggerFactory.getLogger("LeviTunes");
 
     private static LeviTunesController controller;
@@ -55,6 +55,7 @@ public final class LeviTunesMod implements ClientModInitializer {
         AudioEngine engine = new AudioEngine();
         CoverService covers = new CoverService(config);
         controller = new LeviTunesController(config, library, store, engine, covers);
+        com.levitunes.ui.CustomFont.select(config.fontsDir(), config.config().fontName);
         overlay = new OverlayRenderer(controller);
         controller.start();
 
@@ -71,6 +72,7 @@ public final class LeviTunesMod implements ClientModInitializer {
                 }
             }
             controller.tick();
+            com.levitunes.ui.CustomFont.tick();
         });
 
         ClientLifecycleEvents.CLIENT_STOPPING.register(client -> {

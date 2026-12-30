@@ -2,6 +2,12 @@
 
 Versions follow the Bedrock mod: a hotfix adds 1 to the last number.
 
+## 1.14.2
+- New "Font" option in Settings: copy .ttf or .otf files into levitunes/fonts and press the button to cycle through them (the first font build is untested).
+
+## 1.14.1
+- Fixed Settings rows being cut off below "UI Mode".
+
 ## 1.14.0
 - **Minecraft 1.21.11.** The mod now targets 1.21.11 (it no longer loads on 1.21.1). It uses
   Mojang's official mappings, because Fabric stopped updating Yarn after 1.21.11.
